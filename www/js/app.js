@@ -387,6 +387,152 @@ function storeTile(L, i, j, sig, canvas) {
   }
 }
 
+// ================= relieve pintado: una imagen por era con sombreado, biomas y mar con profundidad =================
+const RELIEF = { key: null, c: null, F: null };
+function vnoise(seed) {
+  const r = mulberry32(seed), p = [...Array(256).keys()];
+  for (let i = 255; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; }
+  const P = new Uint8Array(512); for (let i = 0; i < 512; i++) P[i] = p[i & 255];
+  const V = new Float32Array(256); for (let i = 0; i < 256; i++) V[i] = r();
+  return (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), X = xi & 255, Y = yi & 255, X1 = (xi + 1) & 255, Y1 = (yi + 1) & 255;
+    const a = V[P[X + P[Y]]], b = V[P[X1 + P[Y]]], c = V[P[X + P[Y1]]], d = V[P[X1 + P[Y1]]]; return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+}
+const NZ = [vnoise(11), vnoise(23), vnoise(37), vnoise(51), vnoise(77)];
+const fbm = (n, x, y, o) => { let s = 0, a = .5, t = 0; for (let i = 0; i < o; i++) { s += a * n(x, y); t += a; const X = (x * .8 - y * .6) * 2.03 + 17.3, Y = (x * .6 + y * .8) * 2.03 + 5.1; x = X; y = Y; a *= .5; } return s / t; };
+const ridged = (n, x, y, o) => { let s = 0, a = .5, w = 1, t = 0; x = x * .8 - y * .6; y = x * .75 + y; for (let i = 0; i < o; i++) { let v = 1 - Math.abs(n(x, y) * 2 - 1); v *= v * w; w = Math.min(1, v * 1.8); s += v * a; t += a; const X = (x * .8 - y * .6) * 2.1 + 7.7, Y = (x * .6 + y * .8) * 2.1 + 3.3; x = X; y = Y; a *= .5; } return s / t; };
+const hexRGB = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+const PAL = {
+  deep: hexRGB('#6f8d99'), shallow: hexRGB('#a9bfba'), foam: hexRGB('#dde3d3'),
+  low1: hexRGB('#b4b583'), low2: hexRGB('#cfc08f'), low3: hexRGB('#9cab74'), north: hexRGB('#b6b8a2'), south: hexRGB('#d5bf8a'),
+  forest: hexRGB('#5d7244'), forest2: hexRGB('#435733'), gold: hexRGB('#c9a54a'), rock: hexRGB('#aa9f8b'), rock2: hexRGB('#8c8172'), snow: hexRGB('#f7f6f0'),
+  desert: hexRGB('#e2c990'), desert2: hexRGB('#d2ae74'), ash: hexRGB('#62554d'), ash2: hexRGB('#7d6a58'), stone: hexRGB('#a99d89'), ice: hexRGB('#eef2f2'), heath: hexRGB('#a8927a'), marsh: hexRGB('#8a9f86'), beach: hexRGB('#ddd0a2'),
+  shade: hexRGB('#3e4660'), lite: hexRGB('#fff3d6'),
+};
+function reliefKey(t) { let s = ''; const add = (o) => { s += liveAt(o, t) ? '1' : '0'; }; LANDS.forEach(add); LAKES.forEach(add); RANGES.forEach(add); PEAKS.forEach(add); HILLS.forEach(add); FORESTS.forEach(add); MARSHES.forEach(add); WASTES.forEach(add); return s; }
+function getRelief(t) { const key = reliefKey(t); if (RELIEF.key !== key) { try { buildRelief(t, key); } catch (e) { console.warn('relieve', e); RELIEF.key = key; RELIEF.c = null; RELIEF.F = null; } } return RELIEF; }
+// campos globales de baja resolución (en coma flotante, interpolados bilinealmente en cada tesela)
+function buildRelief(t, key) {
+  const k = .3;
+  let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+  for (const l of LANDS) { const b = l.g.bb; bx0 = Math.min(bx0, b.x0); by0 = Math.min(by0, b.y0); bx1 = Math.max(bx1, b.x1); by1 = Math.max(by1, b.y1); }
+  bx0 -= 300; by0 -= 300; bx1 += 300; by1 += 300;
+  const w = Math.ceil((bx1 - bx0) * k), h = Math.ceil((by1 - by0) * k);
+  const mkc = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.setTransform(k, 0, 0, k, -bx0 * k, -by0 * k); x.lineCap = 'round'; x.lineJoin = 'round'; return [c, x]; };
+  const blurred = (src, px) => { const [c, x] = mkc(); x.setTransform(1, 0, 0, 1, 0, 0); x.filter = `blur(${px}px)`; x.drawImage(src, 0, 0); return c; };
+  const chan = (c, ch) => { const d = c.getContext('2d').getImageData(0, 0, w, h).data, o = new Float32Array(w * h); for (let i = 0; i < w * h; i++) o[i] = d[i * 4 + ch] * d[i * 4 + 3] / 65025; return o; };
+  const box = (F, n) => { const T = new Float32Array(w * h); for (let p = 0; p < n; p++) { for (let y = 1; y < h - 1; y++) for (let x = 1, i = y * w + 1; x < w - 1; x++, i++) T[i] = (F[i] * 2 + F[i - 1] + F[i + 1]) / 4; for (let y = 1; y < h - 1; y++) for (let x = 1, i = y * w + 1; x < w - 1; x++, i++) F[i] = (T[i] * 2 + T[i - w] + T[i + w]) / 4; } return F; };
+  const poly = (x, pts) => { x.beginPath(); x.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) x.lineTo(pts[i][0], pts[i][1]); };
+  const [lc, lx] = mkc(); lx.fillStyle = '#fff'; for (const l of LANDS) if (liveAt(l, t)) lx.fill(l.g.path);
+  const C1 = box(chan(blurred(lc, 2), 0), 2), C2 = box(chan(blurred(lc, 12), 0), 2);
+  // montañas: R masa, G nieve; B colinas
+  const [mc, mx] = mkc();
+  mx.globalCompositeOperation = 'lighter';
+  for (const r of RANGES) if (liveAt(r, t)) {
+    const s = r.s || 1, rp = r.pts || (r.ring ? Array.from({ length: 25 }, (_, q) => [r.ring[0] + Math.cos(q / 24 * Math.PI * 2) * r.ring[2], r.ring[1] + Math.sin(q / 24 * Math.PI * 2) * r.ring[2]]) : null); if (!rp) continue; const sp = samplePolyline(rp, 8), rn = mulberry32(hash(r.id || 'r') || 7);
+    for (let q = 0; q < sp.length - 1; q++) { const a = sp[q], b = sp[q + 1], wv = (r.wd || 18) * s * (.75 + .55 * NZ[3](q * .21, rn() * 3)); for (let L = 1; L <= 8; L++) { mx.globalAlpha = .125; mx.strokeStyle = r.snow ? '#ffff00' : '#ff0000'; mx.lineWidth = wv * (1.9 - L * .17); mx.beginPath(); mx.moveTo(a.x, a.y); mx.lineTo(b.x, b.y); mx.stroke(); } }
+  }
+  for (const p of PEAKS) if (liveAt(p, t)) for (let L = 1; L <= 8; L++) { mx.globalAlpha = .125; mx.fillStyle = p.snow ? '#ffff00' : '#ff0000'; mx.beginPath(); mx.arc(p.x, p.y, 15 * (p.s || 1) * (1.35 - L * .13), 0, Math.PI * 2); mx.fill(); }
+  for (const hl of HILLS) if (liveAt(hl, t)) for (let L = 1; L <= 6; L++) { mx.globalAlpha = .15; mx.strokeStyle = '#0000ff'; mx.lineWidth = 16 * (hl.w || 1) * (1.6 - L * .22); poly(mx, hl.pts); mx.stroke(); }
+  mx.globalAlpha = 1;
+  const mb = blurred(mc, 5), M = box(chan(mb, 0), 3), SN = box(chan(mb, 1), 1), HL = box(chan(mb, 2), 4);
+  for (let i = 0; i < M.length; i++) { M[i] = Math.min(1, M[i] * 2.3); SN[i] = Math.min(1, SN[i] * 2.3); }
+  const [fc, fx] = mkc();
+  for (const f of FORESTS) if (liveAt(f, t)) { fx.fillStyle = f.golden ? '#00ff00' : f.light ? '#990000' : '#ff0000'; fx.fill(f.g.path); }
+  fx.globalCompositeOperation = 'lighter'; fx.fillStyle = '#0000ff'; for (const m of MARSHES) if (liveAt(m, t)) fx.fill(m.g.path);
+  const fb = blurred(fc, 1.2), FR = box(chan(fb, 0), 1), FG = box(chan(fb, 1), 1), MR = box(chan(fb, 2), 1);
+  const [wc, wx] = mkc(), [wc2, wx2] = mkc(); wx.globalCompositeOperation = wx2.globalCompositeOperation = 'lighter';
+  const WK = { desert: [wx, '#ff0000'], ash: [wx, '#00ff00'], rock: [wx, '#0000ff'], ice: [wx2, '#ff0000'], heath: [wx2, '#00ff00'] };
+  for (const ws of WASTES) if (liveAt(ws, t) && WK[ws.k]) { const [x, col] = WK[ws.k]; x.fillStyle = col; x.fill(ws.g.path); }
+  const wb = blurred(wc, 6), wb2 = blurred(wc2, 6);
+  const F = { w, h, k, bx0, by0, C1, C2, M, SN, HL, FR, FG, MR, WD: box(chan(wb, 0), 1), WA: box(chan(wb, 1), 1), WR: box(chan(wb, 2), 1), WI: box(chan(wb2, 0), 1), WH: box(chan(wb2, 1), 1) };
+  Object.assign(RELIEF, { key, c: true, F });
+}
+// relieve pintado de una tesela, calculado a la resolución de la tesela
+function paintRelief(F, x0, y0, tu, N, lands) {
+  const pw = tu / N, W = N + 2;
+  // máscara nítida de tierra
+  const mcv = document.createElement('canvas'); mcv.width = mcv.height = W; const mxx = mcv.getContext('2d');
+  mxx.setTransform(1 / pw, 0, 0, 1 / pw, -(x0 - pw) / pw, -(y0 - pw) / pw); mxx.fillStyle = '#fff'; for (const l of lands) mxx.fill(l.g.path);
+  const LMd = mxx.getImageData(0, 0, W, W).data;
+  const fw = F.w, fh = F.h, fk = F.k;
+  let sx, sy, i00, ax, ay;
+  const at = (X, Y) => { let fx = (X - F.bx0) * fk - .5, fy = (Y - F.by0) * fk - .5; fx = clamp(fx, 0, fw - 1.001); fy = clamp(fy, 0, fh - 1.001); sx = fx | 0; sy = fy | 0; ax = fx - sx; ay = fy - sy; i00 = sy * fw + sx; };
+  const S = (A) => { const a = A[i00], b = A[i00 + 1], c = A[i00 + fw], d = A[i00 + fw + 1]; return a + (b - a) * ax + (c - a) * ay + (a - b - c + d) * ax * ay; };
+  const [n0, n1, n2, n3, n4] = NZ;
+  const oct = clamp(Math.round(Math.log2(30 / pw)) , 2, 7);
+  const HT = new Float32Array(W * W), LND = new Uint8Array(W * W), MM = new Float32Array(W * W);
+  for (let y = 0, i = 0; y < W; y++) for (let x = 0; x < W; x++, i++) {
+    const X = x0 + (x - .5) * pw, Y = y0 + (y - .5) * pw;
+    at(X, Y);
+    const land = LMd[i * 4] > 127; LND[i] = land ? 1 : 0;
+    if (!land) { HT[i] = -.01; continue; }
+    const m = S(F.M), hl = S(F.HL);
+    let hv = .035 * fbm(n1, X / 110, Y / 110, 3);
+    if (hl > .005) { const hs = smooth(0, .35, hl); hv += hs * hs * (.012 + .13 * fbm(n4, X / 16, Y / 16, Math.min(oct, 5))); }
+    if (m > .002) {
+      const e = m * 1.15 + .55 * (fbm(n2, X / 34, Y / 34, 4) - .5) * smooth(0, .35, m);
+      const core = smooth(.08, .9, e);
+      hv += smooth(0, .45, e) * .1 * fbm(n4, X / 13, Y / 13, Math.min(oct, 4));
+      if (core > 0) {
+        const wx = X + 22 * (n3(X / 55, Y / 55) - .5), wy = Y + 22 * (n1(X / 55 + 9, Y / 55) - .5);
+        const rg = ridged(n0, wx / 24, wy / 24, oct);
+        hv += core * (.18 + .95 * rg * (.35 + .65 * core));
+      }
+      MM[i] = core;
+    }
+    HT[i] = hv;
+  }
+  const img = new ImageData(N, N), O = img.data, HS = 22, lx0 = -.6, ly0 = -.65, lz = .47, ln = Math.hypot(lx0, ly0, lz);
+  const col = [0, 0, 0];
+  const mix = (b, f) => { if (f <= 0) return; if (f > 1) f = 1; col[0] += (b[0] - col[0]) * f; col[1] += (b[1] - col[1]) * f; col[2] += (b[2] - col[2]) * f; };
+  for (let y = 1; y < W - 1; y++) for (let x = 1; x < W - 1; x++) {
+    const i = y * W + x, o = ((y - 1) * N + (x - 1)) * 4, X = x0 + (x - .5) * pw, Y = y0 + (y - .5) * pw;
+    at(X, Y);
+    const blot = n4(X / 70, Y / 70), grain = n3(X / 2.2, Y / 2.2) * .5 + n2(X / 7, Y / 7) * .5;
+    if (!LND[i]) {
+      const c2 = S(F.C2), c1 = S(F.C1), v = fbm(n2, X / 160, Y / 160, 2);
+      col[0] = PAL.deep[0]; col[1] = PAL.deep[1]; col[2] = PAL.deep[2];
+      mix(PAL.shallow, c2 * 1.9 + (v - .5) * .35);
+      mix(PAL.foam, c1 * 1.2 - .05);
+      const g = .95 + .07 * grain + .04 * (blot - .5);
+      O[o] = col[0] * g; O[o + 1] = col[1] * g; O[o + 2] = col[2] * g; O[o + 3] = 255; continue;
+    }
+    const v = fbm(n1, X / 150, Y / 150, 3), lat = clamp((Y - 200) / 1300, 0, 1);
+    col[0] = PAL.low1[0]; col[1] = PAL.low1[1]; col[2] = PAL.low1[2];
+    mix(v > .5 ? PAL.low2 : PAL.low3, Math.abs(v - .5) * 1.7);
+    mix(PAL.north, (1 - lat) * .35); mix(PAL.south, lat * lat * .45);
+    const c1 = S(F.C1); if (c1 < .98) mix(PAL.beach, (1 - c1) * .9);
+    const fr = S(F.FR), fg = S(F.FG), mr = S(F.MR);
+    if (fr > .02) { const tx = fbm(n3, X / 2.5, Y / 2.5, 2); mix(tx > .5 ? PAL.forest2 : PAL.forest, fr * (.7 + tx * .35)); }
+    if (fg > .02) { const tx = n3(X / 2.5, Y / 2.5); mix(PAL.gold, fg * (.7 + tx * .3)); }
+    if (mr > .02) mix(PAL.marsh, mr * (.55 + .3 * n2(X / 4, Y / 4)));
+    at(X + 40 * (n1(X / 90, Y / 90 + 5) - .5), Y + 40 * (n2(X / 90 + 5, Y / 90) - .5));
+    const wd = S(F.WD), wa = S(F.WA), wr = S(F.WR), wi = S(F.WI), wh = S(F.WH);
+    at(X, Y);
+    if (wd > .02) { const d = fbm(n2, X / 14, Y / 30, 3); mix(d > .5 ? PAL.desert : PAL.desert2, wd * (.7 + .3 * Math.abs(d - .5) * 2)); }
+    if (wa > .02) { const d = fbm(n4, X / 20, Y / 20, 3); mix(d > .45 ? PAL.ash : PAL.ash2, wa * (.55 + .4 * d)); }
+    if (wr > .02) mix(PAL.stone, wr * (.6 + .3 * n2(X / 9, Y / 9)));
+    if (wi > .02) mix(PAL.ice, wi * .9);
+    if (wh > .02) mix(PAL.heath, wh * (.5 + .3 * n4(X / 12, Y / 12)));
+    const hv = HT[i], mm = MM[i];
+    if (mm > 0) {
+      mix(hv > .55 ? PAL.rock2 : PAL.rock, Math.min(1, (hv - .1) * 2.2) * Math.min(1, mm * 2));
+      const sn = S(F.SN); if (sn > .08 && hv > .62) mix(PAL.snow, Math.min(1, (hv - .62) * 4.5) * Math.min(1, sn * 2.5));
+    }
+    // sombreado: sombra azulada, luz cálida
+    const dx = (HT[i + 1] - HT[i - 1]) / (2 * pw) * HS, dy = (HT[i + W] - HT[i - W]) / (2 * pw) * HS, nl = Math.hypot(dx, dy, 1);
+    const sh = (-dx * lx0 - dy * ly0 + lz) / nl / ln, base = lz / ln, d = sh - base;
+    if (d < 0) { const f = Math.min(.72, -d * 1.25); mix(PAL.shade, f * .55); const m2 = 1 - f * .45; col[0] *= m2; col[1] *= m2; col[2] *= m2; }
+    else mix(PAL.lite, Math.min(.45, d * .9));
+    const g = .96 + .06 * grain + .05 * (blot - .5);
+    O[o] = Math.min(255, col[0] * g); O[o + 1] = Math.min(255, col[1] * g); O[o + 2] = Math.min(255, col[2] * g); O[o + 3] = 255;
+  }
+  const c = document.createElement('canvas'); c.width = c.height = N; c.getContext('2d').putImageData(img, 0, 0);
+  return c;
+}
+// grano de papel para las teselas
+const GRAIN = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), d = x.createImageData(128, 128), r = mulberry32(99); for (let i = 0; i < 128 * 128; i++) { const v = 228 + r() * 27; d.data[i * 4] = v; d.data[i * 4 + 1] = v * .985; d.data[i * 4 + 2] = v * .95; d.data[i * 4 + 3] = 255; } x.putImageData(d, 0, 0); return c; })();
+
 function renderTile(L, i, j) {
   const sz = levelScale(L), tu = TS / sz, u = 1 / sz;
   const x0 = i * tu, y0 = j * tu;
@@ -401,6 +547,8 @@ function renderTile(L, i, j) {
   const m = 40 * u + 2;
 
   ctx.fillStyle = C.sea; ctx.fillRect(x0, y0, tu, tu);
+  const RL = getRelief(TNOW);
+  if (RL.c) { const rp = paintRelief(RL.F, x0, y0, tu, Math.round(TS * Math.min(TDPR, 1.25)), lands.filter((l) => hit(l.g.bb, tb, 8 * u))); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(rp, x0, y0, tu, tu); }
   // ---- mar: olas
   if (sz >= .3) {
     const cell = 95 * u;
@@ -414,7 +562,7 @@ function renderTile(L, i, j) {
       ctx.moveTo(x - w * 2, y); ctx.quadraticCurveTo(x - w * 1.5, y - w * .7, x - w, y); ctx.quadraticCurveTo(x - w * .5, y + w * .7, x, y);
       ctx.quadraticCurveTo(x + w * .5, y - w * .7, x + w, y);
     }
-    ctx.strokeStyle = 'rgba(42,31,20,.32)'; ctx.lineWidth = .8 * u; ctx.stroke();
+    ctx.strokeStyle = RL.c ? 'rgba(40,62,74,.3)' : 'rgba(42,31,20,.32)'; ctx.lineWidth = .8 * u; ctx.stroke();
   }
   if (hit({ x0: 70, y0: 1250, x1: 230, y1: 1420 }, tb)) drawCompass(ctx, u);
   // ---- fantasmas de las tierras hundidas
@@ -424,20 +572,32 @@ function renderTile(L, i, j) {
   // ---- tierras: anillos de costa, relleno
   const vis = lands.filter((l) => hit(l.g.bb, tb, 60 * u));
   const rings = sz >= 2 ? 4 : 3, step = 6.2 * u;
-  for (let r = rings; r >= 1; r--) {
-    for (const l of vis) {
-      ctx.lineWidth = r * 2 * step + 1.2 * u; ctx.strokeStyle = `rgba(42,31,20,${(1 - r * .19) * .55})`; ctx.stroke(l.g.path);
-      ctx.lineWidth = r * 2 * step - 1.2 * u; ctx.strokeStyle = C.sea; ctx.stroke(l.g.path);
+  if (RL.c) {
+    const rc = document.createElement('canvas'); rc.width = rc.height = c.width; const rx = rc.getContext('2d'); rx.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); rx.lineJoin = 'round';
+    for (let r = rings; r >= 1; r--) for (const l of vis) {
+      rx.globalCompositeOperation = 'source-over'; rx.lineWidth = r * 2 * step + 1 * u; rx.strokeStyle = `rgba(36,58,70,${(1 - r * .2) * .5})`; rx.stroke(l.g.path);
+      rx.globalCompositeOperation = 'destination-out'; rx.lineWidth = r * 2 * step - 1 * u; rx.strokeStyle = '#000'; rx.stroke(l.g.path);
     }
+    rx.globalCompositeOperation = 'destination-out'; rx.fillStyle = '#000'; for (const l of vis) rx.fill(l.g.path);
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(rc, 0, 0); ctx.restore();
+    // grano de papel
+    const gp = ctx.createPattern(GRAIN, 'repeat'); gp.setTransform(new DOMMatrix().translate(x0, y0).scale(u * .9)); ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = gp; ctx.fillRect(x0, y0, tu, tu); ctx.restore();
+  } else {
+    for (let r = rings; r >= 1; r--) {
+      for (const l of vis) {
+        ctx.lineWidth = r * 2 * step + 1.2 * u; ctx.strokeStyle = `rgba(42,31,20,${(1 - r * .19) * .55})`; ctx.stroke(l.g.path);
+        ctx.lineWidth = r * 2 * step - 1.2 * u; ctx.strokeStyle = C.sea; ctx.stroke(l.g.path);
+      }
+    }
+    ctx.fillStyle = C.land;
+    for (const l of vis) ctx.fill(l.g.path);
   }
-  ctx.fillStyle = C.land;
-  for (const l of vis) ctx.fill(l.g.path);
   // ---- campos y setos
   if (sz >= 2.8) for (const f of FIELDS) if (liveAt(f, t) && hit(f.g.bb, tb, 4)) drawFields(ctx, f, u, tb);
   // ---- hierba en las llanuras
   if (sz >= 1.9) drawGrass(ctx, L, sz, u, tb, lands, t);
   // ---- tinte de bosques
-  for (const f of FORESTS) if (liveAt(f, t) && hit(f.g.bb, tb, m)) {
+  if (!RL.c) for (const f of FORESTS) if (liveAt(f, t) && hit(f.g.bb, tb, m)) {
     ctx.fillStyle = f.golden ? 'rgba(214,170,50,.2)' : f.light ? 'rgba(110,130,50,.08)' : 'rgba(96,112,44,.13)'; ctx.fill(f.g.path);
   }
   // ---- desiertos, cenizas, pedregales, brezales y hielos
@@ -447,8 +607,8 @@ function renderTile(L, i, j) {
   for (const l of vis) ctx.stroke(l.g.path);
   // ---- lagos
   for (const lk of LAKES) if (liveAt(lk, t) && hit(lk.g.bb, tb, m)) {
-    ctx.fillStyle = C.sea; ctx.fill(lk.g.path);
-    ctx.save(); ctx.clip(lk.g.path); ctx.strokeStyle = 'rgba(42,31,20,.28)'; ctx.lineWidth = 9 * u; ctx.stroke(lk.g.path); ctx.strokeStyle = C.sea; ctx.lineWidth = 6.5 * u; ctx.stroke(lk.g.path); ctx.restore();
+    ctx.fillStyle = RL.c ? '#9fb7bb' : C.sea; ctx.fill(lk.g.path);
+    ctx.save(); ctx.clip(lk.g.path); ctx.strokeStyle = 'rgba(42,31,20,.28)'; ctx.lineWidth = 9 * u; ctx.stroke(lk.g.path); ctx.strokeStyle = RL.c ? '#9fb7bb' : C.sea; ctx.lineWidth = 6.5 * u; ctx.stroke(lk.g.path); ctx.restore();
     ctx.strokeStyle = C.ink; ctx.lineWidth = 1.2 * u; ctx.stroke(lk.g.path);
   }
   // ---- marismas
@@ -505,7 +665,7 @@ function renderTile(L, i, j) {
   const tl = treeLevel(sz);
   for (const f of FORESTS) if (liveAt(f, t) && hit(f.g.bb, tb, m)) {
     const rows = forestTrees(f, tl);
-    ctx.fillStyle = f.golden ? '#f2dea0' : C.land; ctx.strokeStyle = f.golden ? '#6b4f12' : C.ink; ctx.lineWidth = .75 * u;
+    ctx.fillStyle = f.golden ? '#e2c460' : RELIEF.c ? '#8a9a5e' : C.land; ctx.strokeStyle = f.golden ? '#6b4f12' : RELIEF.c ? 'rgba(30,40,20,.75)' : C.ink; ctx.lineWidth = .75 * u;
     for (const row of rows) {
       if (row.y + row.r < tb.y0 || row.y - row.r * 2.2 > tb.y1 || row.x1 < tb.x0 || row.x0 > tb.x1) continue;
       ctx.beginPath();
@@ -530,12 +690,13 @@ function renderTile(L, i, j) {
   for (const r of RANGES) if (liveAt(r, t) && hit(r.bb, tb)) for (const g of rangeGlyphs(r, ll)) if (!(g.x + g.w < tb.x0 || g.x - g.w > tb.x1 || g.y < tb.y0 || g.y - g.h > tb.y1)) gl.push(g);
   for (const p of PEAKS) if (liveAt(p, t)) for (const g of peakGlyphs(p, ll)) if (!(g.x + g.w * 1.6 < tb.x0 || g.x - g.w * 1.6 > tb.x1 || g.y < tb.y0 || g.y - g.h * 3 > tb.y1)) gl.push(g);
   gl.sort((a, b) => a.y - b.y || a.x - b.x);
-  ctx.lineWidth = 1.05 * u;
+  ctx.lineWidth = 1.05 * u; if (RL.c) ctx.globalAlpha = 1 - .5 * smooth(1.2, 3, sz);
   for (const g of gl) {
     if (g.peak && g.peak.fire && t >= g.peak.fire[0] && t < g.peak.fire[1]) drawFire(ctx, g, u, sz);
     drawMtn(ctx, g, u, sz);
     if (sz >= 2 && g.peak && g.peak.fire && t >= g.peak.fire[0] && t < g.peak.fire[1]) drawLava(ctx, g, u);
   }
+  ctx.globalAlpha = 1;
   // ---- detalles urbanos
   if (sz >= 2.8) drawTowns(ctx, sz, u, tb, t);
   return c;
@@ -545,8 +706,8 @@ function drawMtn(ctx, g, u, sz) {
   ctx.lineWidth = 1.05 * u;
   ctx.beginPath();
   ctx.moveTo(x - w, y); ctx.quadraticCurveTo(x - w * .45, y - h * .45, px, y - h); ctx.quadraticCurveTo(x + w * .5, y - h * .5, x + w, y);
-  ctx.fillStyle = g.dark === 2 ? '#4a3a2a' : g.dark ? '#e3d3ac' : C.land; ctx.fill();
-  ctx.strokeStyle = C.ink; ctx.stroke();
+  ctx.fillStyle = g.dark === 2 ? 'rgba(60,46,36,.7)' : RELIEF.c ? 'rgba(196,186,166,.5)' : g.dark ? '#e3d3ac' : C.land; ctx.fill();
+  ctx.strokeStyle = RELIEF.c ? 'rgba(42,31,20,.55)' : C.ink; ctx.stroke();
   ctx.beginPath();
   ctx.moveTo(px, y - h); ctx.quadraticCurveTo(x + w * .5, y - h * .5, x + w, y); ctx.lineTo(x + w * .12, y); ctx.quadraticCurveTo(px + w * .2, y - h * .4, px, y - h);
   ctx.fillStyle = g.dark === 2 ? 'rgba(0,0,0,.25)' : 'rgba(60,42,22,.16)'; ctx.fill();
@@ -557,7 +718,7 @@ function drawMtn(ctx, g, u, sz) {
     ctx.moveTo(sx - u, sy + u); ctx.lineTo(sx - w * .3, Math.min(y - u, sy + h * .4));
   }
   if (h * sz > 26) { ctx.moveTo(px, y - h); ctx.lineTo(px - w * .12, y - h * .7); ctx.lineTo(px + w * .05, y - h * .55); }
-  ctx.stroke();  if (g.snow && h * sz > 13) {
+  ctx.stroke();  ctx.strokeStyle = RELIEF.c ? 'rgba(42,31,20,.55)' : C.ink; if (g.snow && h * sz > 13) {
     const q = (a, b, c, k) => (1 - k) * (1 - k) * a + 2 * (1 - k) * k * b + k * k * c;
     const kl = .5, kr = .5;
     const lx = q(x - w, x - w * .45, px, kl), ly = q(y, y - h * .45, y - h, kl);
@@ -569,7 +730,7 @@ function drawMtn(ctx, g, u, sz) {
     ctx.lineWidth = .55 * u; ctx.strokeStyle = 'rgba(42,31,20,.6)'; ctx.stroke();
     ctx.beginPath(); ctx.moveTo(px, y - h); ctx.lineTo(rx, ry); ctx.lineTo(lerp(lx, rx, .62), lerp(ly, ry, .62) + h * .04); ctx.closePath();
     ctx.fillStyle = 'rgba(80,105,140,.2)'; ctx.fill();
-    ctx.lineWidth = 1.05 * u; ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 1.05 * u; ctx.strokeStyle = RELIEF.c ? 'rgba(42,31,20,.55)' : C.ink;
   }
 }
 function drawFire(ctx, g, u, sz) {
@@ -587,7 +748,7 @@ function drawWaste(ctx, w, L, sz, u, tb, lands) {
   ctx.save();
   if (w.k !== 'ice') { const lp = new Path2D(); for (const l of tl) lp.addPath(l.g.path); ctx.clip(lp); }
   ctx.clip(w.g.path);
-  ctx.fillStyle = WASTE_TINT[w.k]; ctx.fillRect(Math.max(tb.x0, w.g.bb.x0), Math.max(tb.y0, w.g.bb.y0), Math.min(tb.x1, w.g.bb.x1) - Math.max(tb.x0, w.g.bb.x0), Math.min(tb.y1, w.g.bb.y1) - Math.max(tb.y0, w.g.bb.y0));
+  ctx.fillStyle = RELIEF.c ? 'rgba(0,0,0,0)' : WASTE_TINT[w.k]; ctx.fillRect(Math.max(tb.x0, w.g.bb.x0), Math.max(tb.y0, w.g.bb.y0), Math.min(tb.x1, w.g.bb.x1) - Math.max(tb.x0, w.g.bb.x0), Math.min(tb.y1, w.g.bb.y1) - Math.max(tb.y0, w.g.bb.y0));
   if (sz >= .45) {
     const cell = 15 * u, seed = hash(w.id) & 0xffff;
     const gx0 = Math.max(w.g.bb.x0, tb.x0 - cell), gx1 = Math.min(w.g.bb.x1, tb.x1 + cell);
@@ -692,7 +853,7 @@ function drawFields(ctx, f, u, tb) {
   for (let ix = Math.floor(gx0 / cell); ix * cell < gx1; ix++) for (let iy = Math.floor(gy0 / cell); iy * cell < gy1; iy++) {
     const h = hash3(ix, iy, seed) / 4294967296;
     if (h < .45) {
-      ctx.fillStyle = h < .15 ? 'rgba(170,150,60,.16)' : h < .3 ? 'rgba(110,130,60,.13)' : 'rgba(150,110,60,.1)';
+      ctx.fillStyle = h < .15 ? 'rgba(190,165,70,.12)' : h < .3 ? 'rgba(110,135,60,.1)' : 'rgba(160,120,60,.07)';
       ctx.fillRect(ix * cell, iy * cell, cell, cell);
     }
   }
@@ -713,7 +874,7 @@ function drawFields(ctx, f, u, tb) {
     }
   }
   ctx.setLineDash([1.2 * u, 1.6 * u]);
-  ctx.strokeStyle = 'rgba(70,90,40,.6)'; ctx.lineWidth = 1.1 * u; ctx.stroke();
+  ctx.strokeStyle = RELIEF.c ? 'rgba(60,80,36,.32)' : 'rgba(70,90,40,.6)'; ctx.lineWidth = .9 * u; ctx.stroke();
   ctx.setLineDash([]);
   ctx.restore();
 }
@@ -2112,5 +2273,5 @@ async function start() {
 }
 ILL.setEnv({ placeState, landsAt, isLand, pointInPoly, liveAt, SHIRE: SHIRE_POLY, BUCK: BUCK_POLY });
 start();
-window.__tm = { view, get t() { return TNOW; }, get cur() { return cur; }, goTo, flyTo, openChar, openPlace, tiles, get sig() { return SIG; }, setView(cx, cy, s) { stopAnims(); view.cx = cx; view.cy = cy; view.s = s; clampView(); needBase = true; needOver = true; } };
+window.__tm = { view, get t() { return TNOW; }, get cur() { return cur; }, goTo, flyTo, renderTile, getRelief, RELIEF, openChar, openPlace, tiles, get sig() { return SIG; }, setView(cx, cy, s) { stopAnims(); view.cx = cx; view.cy = cy; view.s = s; clampView(); needBase = true; needOver = true; } };
 })();

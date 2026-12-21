@@ -935,6 +935,7 @@ const ILL = (() => {
   // ---------- la figura ----------
   const OLD_HAIR = new Set(['#e8e8e8', '#bdbdbd', '#c8c8c8', '#9a9a9a', '#e0e0e0', '#f2f2f2', '#d8d8d8']);
   function darker(hex, k) { const c = lum(hex); if (hex[0] !== '#') return hex; const n = parseInt(hex.slice(1, 7), 16), f = (v) => Math.round(v * k); return `rgb(${f(n >> 16 & 255)},${f(n >> 8 & 255)},${f(n & 255)})`; }
+  const clamp01 = (v) => v < 0 ? 0 : v > 1 ? 1 : v;
   function figure2(l, fx) {
     const dwarf = !!l.dwarf, hob = !!l.hobbit, fem = !!l.fem;
     const hy = dwarf ? 88 : hob ? 92 : 72, k = dwarf ? 1.12 : hob ? 1.05 : 1, hx = fx;
@@ -989,46 +990,82 @@ const ILL = (() => {
     P(() => { ctx.moveTo(-7, 12); ctx.lineTo(-8, 27); ctx.quadraticCurveTo(0, 31, 9, 26); ctx.lineTo(8, 16); ctx.closePath(); }); ctx.wash(skin); ctx.pencil(.45, .6);
     P(() => ctx.ellipse(1, 18, 9, 5, 0, 0, Math.PI * 2)); ctx.soft('rgba(90,55,35,.35)', 2);
     if (l.braid) { P(() => { for (let i = 0; i < 9; i++) ctx.ellipse(-3 + i * .5, 6 + i * 6, 2.2, 3.4, .3, 0, Math.PI * 2); }); ctx.wash(l.braid); ctx.pencil(.3, .6); }
-    // orejas (la visible queda detrás)
-    if (!l.hood) {
-      if (l.ears === 'orc') P(() => { ctx.moveTo(-5, -3); ctx.quadraticCurveTo(-16, -6, -25, -14); ctx.quadraticCurveTo(-17, 0, -10, 6); ctx.quadraticCurveTo(-7.5, 8, -5, 6); ctx.closePath(); });
-      else if (l.ears === 'elf') P(() => { ctx.moveTo(-5, -2); ctx.quadraticCurveTo(-11, -9, -14, -17); ctx.quadraticCurveTo(-10, -5, -9.5, 5); ctx.quadraticCurveTo(-7.5, 8, -5, 6); ctx.closePath(); });
-      else if (l.ears === 'hobbit') P(() => { ctx.moveTo(-5, -2); ctx.quadraticCurveTo(-10, -7, -12, -11); ctx.quadraticCurveTo(-11, 0, -9.5, 6); ctx.quadraticCurveTo(-7.5, 8, -5, 6); ctx.closePath(); });
-      else P(() => ctx.ellipse(-7.5, 1.5, 3.2, 5.4, .15, 0, Math.PI * 2));
-      ctx.wash(skin); ctx.pencil(.45, .7); P(() => { ctx.moveTo(-8.5, -1); ctx.quadraticCurveTo(-6.5, 1, -8, 4); }); ctx.pencil(.35, .5);
-    }
-    // cabeza
+    // cabeza (vista de tres cuartos, mirando a la derecha; luz de frente y arriba)
     const sx = hob ? 1.08 : fem ? .95 : dwarf ? 1.06 : 1;
+    const J = fem ? -1.3 : dwarf ? .6 : hob ? -.8 : 0, NS = dwarf ? 1.18 : hob ? .82 : fem ? .86 : 1;
+    const nx = (v) => 12.8 + (v - 12.8) * NS;
     ctx.save(); ctx.scale(sx, 1);
-    const head = () => { ctx.moveTo(-9, 9); ctx.bezierCurveTo(-17, 0, -17, -23, -1, -25); ctx.bezierCurveTo(9, -25.5, 14, -17, 13, -9); ctx.quadraticCurveTo(12.4, -6.5, 12.8, -4.5); ctx.quadraticCurveTo(14.2, 0, 15.6, 4.6); ctx.quadraticCurveTo(15.2, 7, 12.6, 7.4); ctx.quadraticCurveTo(13.6, 9.4, 13, 11); ctx.quadraticCurveTo(13.4, 13.2, 12.2, 14.4); ctx.quadraticCurveTo(12.4, fem ? 17.5 : 18.4, 9.4, fem ? 19.6 : 20.6); ctx.quadraticCurveTo(3, fem ? 21.5 : 23, -3.5, 17.5); ctx.quadraticCurveTo(-7.5, 13.5, -9, 9); ctx.closePath(); };
+    const head = () => { ctx.moveTo(-9.5, 10); ctx.bezierCurveTo(-17, 2, -18.5, -22, -2, -25.5); ctx.bezierCurveTo(8, -26, 13.5, -19, 13, -10.5); ctx.quadraticCurveTo(12.6, -7.6, 13.3, -6.2); ctx.quadraticCurveTo(12.3, -4.4, nx(13.1), -2.6); ctx.quadraticCurveTo(nx(15.2), 1.6, nx(16.2), 4.4); ctx.quadraticCurveTo(nx(16.6), 6.4, nx(14.6), 6.9); ctx.quadraticCurveTo(13.4, 7.1, 13.2, 7.9); ctx.quadraticCurveTo(14.1, 9.4, 13.7, 10.8); ctx.quadraticCurveTo(13.1, 11.5, 13.5, 12.3); ctx.quadraticCurveTo(13.9, 13.6, 12.8, 14.6); ctx.quadraticCurveTo(11.9, 15.4, 12.3, 16.6 + J * .4); ctx.quadraticCurveTo(12.7, 19.8 + J, 9.4, 21 + J); ctx.quadraticCurveTo(3, 23 + J, -3, 18 + J * .5); ctx.quadraticCurveTo(-7.5, 14, -9.5, 10); ctx.closePath(); };
+    const SH = 'rgba(100,58,38,', LI = 'rgba(255,248,236,';
     P(head); ctx.wash(skin);
     ctx.save(); ctx.clip();
-    { const g = ctx.createLinearGradient(-17, 0, 8, 0); g.addColorStop(0, 'rgba(95,58,36,.5)'); g.addColorStop(.55, 'rgba(95,58,36,.08)'); g.addColorStop(1, 'rgba(255,245,230,.18)'); ctx.fillStyle = g; ctx.fillRect(-20, -30, 40, 60); }
-    P(() => ctx.ellipse(-1, -17, 16, 6, 0, 0, Math.PI * 2)); ctx.soft('rgba(95,58,36,.22)', 3);
-    P(() => ctx.ellipse(1, 4, 3.5, 7, -.2, 0, Math.PI * 2)); ctx.soft('rgba(95,58,36,.2)', 2.5);
-    P(() => ctx.ellipse(9, -8.5, 4, 2, 0, 0, Math.PI * 2)); ctx.soft('rgba(255,248,235,.35)', 1.5);
-    P(() => ctx.ellipse(12.5, 2, 1.3, 3.5, .3, 0, Math.PI * 2)); ctx.soft('rgba(255,248,235,.3)', 1);
-    P(() => ctx.ellipse(6, -3.2, 9, 3.4, -.05, 0, Math.PI * 2)); ctx.soft('rgba(95,60,40,.32)', 1.5);
-    P(() => ctx.ellipse(11.5, 7.8, 3, 1.3, 0, 0, Math.PI * 2)); ctx.soft('rgba(95,60,40,.35)', 1);
-    P(() => ctx.ellipse(4, 15, 10, 5, .3, 0, Math.PI * 2)); ctx.soft('rgba(95,58,36,.22)', 2);
-    if (fem || hob) { P(() => ctx.ellipse(5, 6, 4, 3, 0, 0, Math.PI * 2)); ctx.soft('rgba(200,105,85,.3)', 2); }
+    { const g = ctx.createLinearGradient(-17, 0, 14, 0); g.addColorStop(0, 'rgba(88,50,32,.55)'); g.addColorStop(.42, 'rgba(88,50,32,.12)'); g.addColorStop(.72, 'rgba(255,240,220,0)'); g.addColorStop(1, 'rgba(255,246,232,.2)'); ctx.fillStyle = g; ctx.fillRect(-20, -30, 40, 60); }
+    P(() => ctx.ellipse(-4, -1, 4.5, 12, .1, 0, Math.PI * 2)); ctx.soft(SH + '.16)', 3);
+    P(() => ctx.ellipse(6, 5.5, 5.5, 4.5, 0, 0, Math.PI * 2)); ctx.soft(fem || hob ? 'rgba(206,112,92,.3)' : 'rgba(196,112,90,.17)', 2.5);
+    P(() => ctx.ellipse(5, -4.2, 5.6, 2.9, -.05, 0, Math.PI * 2)); ctx.soft(SH + '.3)', 1.6);
+    P(() => ctx.ellipse(11.4, -4.3, 1.9, 2.3, 0, 0, Math.PI * 2)); ctx.soft(SH + '.3)', 1);
+    P(() => ctx.ellipse(7, -7.9, 5, 1.1, -.05, 0, Math.PI * 2)); ctx.soft(LI + '.3)', 1);
+    P(() => ctx.ellipse(6, -15.5, 5.5, 3.6, 0, 0, Math.PI * 2)); ctx.soft(LI + '.26)', 2);
+    P(() => { ctx.moveTo(11.6, -3); ctx.quadraticCurveTo(10.5, 2, 11, 6.5); ctx.quadraticCurveTo(12.7, 6.2, 12.7, 4); ctx.quadraticCurveTo(12.3, 0, 11.6, -3); ctx.closePath(); }); ctx.soft(SH + '.34)', 1);
+    P(() => ctx.ellipse(nx(14.4), 1.2, .7, 2.6, -.4, 0, Math.PI * 2)); ctx.soft(LI + '.5)', .7);
+    P(() => ctx.ellipse(nx(15.2), 4.3, .9, .7, 0, 0, Math.PI * 2)); ctx.soft(LI + '.45)', .5);
+    P(() => ctx.ellipse(12.6, 8.1, 2.3, .9, 0, 0, Math.PI * 2)); ctx.soft(SH + '.34)', .8);
+    P(() => ctx.ellipse(3, 6.8, 5, 1.8, -.4, 0, Math.PI * 2)); ctx.soft(SH + '.2)', 1.8);
+    P(() => ctx.ellipse(9.4, 8.6, .8, 3, -.5, 0, Math.PI * 2)); ctx.soft(SH + (old ? '.34)' : '.2)'), .9);
+    P(() => ctx.ellipse(11.4, 14.7, 2.2, .8, 0, 0, Math.PI * 2)); ctx.soft(SH + '.32)', .8);
+    P(() => ctx.ellipse(10.6, 18.2 + J * .6, 2.4, 1.6, 0, 0, Math.PI * 2)); ctx.soft(LI + '.24)', 1);
+    P(() => ctx.ellipse(3, 20.6 + J, 10, 3.2, .2, 0, Math.PI * 2)); ctx.soft(SH + '.38)', 1.8);
+    P(() => ctx.ellipse(-6.2, 2, 2, 5, 0, 0, Math.PI * 2)); ctx.soft(SH + '.25)', 1.5);
     ctx.restore();
-    P(head); ctx.pencil(.5, .7);
+    P(head); ctx.pencil(.42, .62);
     if (!l.faceless && !l.visor2) {
     // rasgos
-    const eye = l.ears === 'elf' ? '#4d6170' : '#3a2a1e', brow = old ? '#8a8a8a' : darker(hair[0] === '#' ? hair : '#3a2a1a', .7);
-    P(() => { ctx.moveTo(-.4, -3.2); ctx.quadraticCurveTo(2.6, -5.3, 6.1, -3.4); ctx.moveTo(9.1, -3.8); ctx.quadraticCurveTo(10.7, -5.2, 12.3, -4.1); }); ctx.pencil(.75, .95);
-    P(() => { ctx.moveTo(.6, -2.2); ctx.quadraticCurveTo(3, -1.3, 5.4, -2.4); }); ctx.pencil(.3, .45);
-    P(() => { ctx.arc(3.5, -3.1, 1.15, 0, Math.PI * 2); ctx.moveTo(12, -3.7); ctx.arc(11.1, -3.7, .85, 0, Math.PI * 2); }); ctx.wash(eye);
-    ctx.fillStyle = 'rgba(255,255,255,.8)'; P(() => ctx.arc(3.9, -3.5, .35, 0, Math.PI * 2)); ctx.fill();
-    P(() => { ctx.moveTo(-1.2, -6.4); ctx.quadraticCurveTo(3, -8.3, 7.2, -6.9); ctx.moveTo(9.4, -7.2); ctx.quadraticCurveTo(11, -8, 12.6, -7.2); }); ctx.strokeStyle = brow; ctx.lineWidth = fem ? .7 : 1.1; ctx.stroke(); ctx.pencil(.35, .4);
-    P(() => { ctx.moveTo(9.4, -2.4); ctx.quadraticCurveTo(11.4, 2, 13.4, 5.3); ctx.moveTo(10.4, 6.4); ctx.quadraticCurveTo(12, 7.7, 13.7, 6.9); }); ctx.pencil(.5, .75);
-    P(() => { ctx.moveTo(7, 11.4); ctx.quadraticCurveTo(10, 12.3, 12.9, 11.2); }); ctx.pencil(.6, .85);
-    if (fem) { P(() => { ctx.moveTo(8, 11.6); ctx.quadraticCurveTo(10.5, 13.6, 12.6, 11.6); ctx.quadraticCurveTo(10.5, 12.2, 8, 11.6); }); ctx.wash('rgba(175,85,75,.55)'); }
-    P(() => ctx.ellipse(10.4, 13.4, 2.2, .8, 0, 0, Math.PI * 2)); ctx.soft('rgba(110,60,45,.3)', .8);
-    if (old) { P(() => { ctx.moveTo(1, -10.5); ctx.quadraticCurveTo(6, -11.5, 11, -10.3); ctx.moveTo(2, -12.5); ctx.quadraticCurveTo(6, -13.5, 10.5, -12.4); ctx.moveTo(-1.5, -2.5); ctx.lineTo(-3, -3.5); ctx.moveTo(-1.2, -1.5); ctx.lineTo(-3, -1.4); ctx.moveTo(8, 6); ctx.quadraticCurveTo(6.5, 9, 7, 11); }); ctx.pencil(.3, .45); }
-    if (l.patch) { P(() => ctx.ellipse(3.4, -3, 3.6, 2.8, 0, 0, Math.PI * 2)); ctx.wash('#2a2420'); P(() => { ctx.moveTo(-14, -9); ctx.lineTo(13, -9.5); }); ctx.pencil(.7); }
-    if (l.stubble) { ctx.fillStyle = 'rgba(40,30,22,.35)'; for (let i = 0; i < 70; i++) { const t = R(), x = -6 + t * 18, y = 9 + Math.sin(t * Math.PI) * 9 + R() * 3; P(() => ctx.arc(x, y, .3, 0, Math.PI * 2)); ctx.fill(); } }
+    const eyeC = l.eyeCol || (l.ears === 'elf' ? '#56738a' : l.orc ? '#e0b83a' : '#4e3a28'), brow = old ? '#9a958c' : darker(hair[0] === '#' ? hair : '#3a2a1a', .72);
+    // ojo cercano
+    const al = () => { ctx.moveTo(1.3, -3); ctx.quadraticCurveTo(4.1, -5.3, 6.9, -3.3); ctx.quadraticCurveTo(4.3, -1.5, 1.3, -3); ctx.closePath(); };
+    P(al); ctx.wash('rgba(244,238,228,.92)');
+    ctx.save(); P(al); ctx.clip();
+    P(() => ctx.arc(4.4, -3.25, 1.45, 0, Math.PI * 2)); ctx.wash(eyeC);
+    P(() => ctx.arc(4.4, -3.25, 1.45, 0, Math.PI * 2)); ctx.pencil(.3, .7);
+    P(() => ctx.arc(4.4, -3.25, .62, 0, Math.PI * 2)); ctx.wash('#140f0c');
+    P(() => ctx.ellipse(4.1, -4.5, 3.4, 1.05, 0, 0, Math.PI * 2)); ctx.soft('rgba(55,35,25,.5)', .5);
+    ctx.restore();
+    ctx.fillStyle = 'rgba(255,255,255,.92)'; P(() => ctx.arc(4.9, -3.8, .33, 0, Math.PI * 2)); ctx.fill();
+    P(() => { ctx.moveTo(1, -2.9); ctx.quadraticCurveTo(3.9, -5.75, 7.15, -3.3); }); ctx.pencil(.8, .95);
+    P(() => { ctx.moveTo(5.8, -4.15); ctx.lineTo(7.5, -3); }); ctx.pencil(.55, .85);
+    P(() => { ctx.moveTo(1.8, -4.75); ctx.quadraticCurveTo(4.2, -6.75, 6.8, -4.95); }); ctx.pencil(.28, .42);
+    P(() => { ctx.moveTo(2.2, -2.25); ctx.quadraticCurveTo(4.4, -1.35, 6.5, -2.8); }); ctx.pencil(.22, .35);
+    // ojo lejano, escorzado
+    const al2 = () => { ctx.moveTo(10.1, -3.5); ctx.quadraticCurveTo(11.4, -5, 12.7, -3.9); ctx.quadraticCurveTo(11.6, -2.65, 10.1, -3.5); ctx.closePath(); };
+    P(al2); ctx.wash('rgba(240,232,222,.9)');
+    ctx.save(); P(al2); ctx.clip();
+    P(() => ctx.arc(11.8, -3.75, 1.02, 0, Math.PI * 2)); ctx.wash(eyeC);
+    P(() => ctx.arc(11.8, -3.75, .44, 0, Math.PI * 2)); ctx.wash('#140f0c');
+    P(() => ctx.ellipse(11.4, -4.7, 1.8, .8, 0, 0, Math.PI * 2)); ctx.soft('rgba(55,35,25,.5)', .4);
+    ctx.restore();
+    ctx.fillStyle = 'rgba(255,255,255,.9)'; P(() => ctx.arc(12.05, -4.1, .24, 0, Math.PI * 2)); ctx.fill();
+    P(() => { ctx.moveTo(9.9, -3.4); ctx.quadraticCurveTo(11.3, -5.45, 12.85, -3.9); }); ctx.pencil(.68, .9);
+    P(() => { ctx.moveTo(10.3, -4.95); ctx.quadraticCurveTo(11.5, -6.2, 12.6, -5.05); }); ctx.pencil(.24, .34);
+    // cejas
+    const bw = fem ? .55 : dwarf ? 1.25 : .9;
+    P(() => { ctx.moveTo(.1, -6.2); ctx.quadraticCurveTo(3.8, -8.4 - bw, 7.7, -7.1); ctx.quadraticCurveTo(3.8, -8.2 + bw * .4, .1, -6.2); ctx.closePath(); }); ctx.wash(brow);
+    P(() => { ctx.moveTo(9.6, -7.1); ctx.quadraticCurveTo(11.3, -8.4 - bw * .6, 12.9, -7.2); ctx.quadraticCurveTo(11.3, -7.9 + bw * .3, 9.6, -7.1); ctx.closePath(); }); ctx.wash(brow);
+    P(() => { for (let i = 0; i < 11; i++) { const t = i / 10, x = .4 + t * 7, y = -6.4 - Math.sin(t * Math.PI * .9) * 1.8 - t * .5; ctx.moveTo(x, y + .4); ctx.lineTo(x + 1.1, y - .35); } }); ctx.pencil(.2, .5);
+    // nariz
+    P(() => { ctx.moveTo(11.4, 4.3); ctx.quadraticCurveTo(10.4, 6.6, 12.4, 7.35); }); ctx.pencil(.4, .62);
+    P(() => ctx.ellipse(nx(13.9), 6.75, .95, .42, -.2, 0, Math.PI * 2)); ctx.wash('rgba(80,45,32,.72)');
+    P(() => { ctx.moveTo(11.3, -1.2); ctx.quadraticCurveTo(11, 2, 11.4, 4.1); }); ctx.pencil(.2, .25);
+    // boca
+    P(() => { ctx.moveTo(8.8, 11.6); ctx.quadraticCurveTo(10.6, 10.1, 12.2, 10.6); ctx.quadraticCurveTo(12.9, 10.3, 13.7, 10.8); ctx.lineTo(13.4, 11.95); ctx.quadraticCurveTo(11, 11.5, 8.8, 11.6); ctx.closePath(); }); ctx.wash(fem ? 'rgba(176,78,70,.6)' : 'rgba(156,88,72,.45)');
+    P(() => { ctx.moveTo(9.2, 11.95); ctx.quadraticCurveTo(11.2, 11.75, 13.4, 11.95); ctx.quadraticCurveTo(13.6, 13.4, 12.4, 13.8); ctx.quadraticCurveTo(10.4, 13.9, 9.2, 11.95); ctx.closePath(); }); ctx.wash(fem ? 'rgba(192,98,88,.48)' : 'rgba(172,104,88,.32)');
+    P(() => ctx.ellipse(12, 12.75, 1, .4, 0, 0, Math.PI * 2)); ctx.soft(LI + '.45)', .4);
+    P(() => { ctx.moveTo(8.6, 11.7); ctx.quadraticCurveTo(11, 12.25, 13.45, 11.95); }); ctx.pencil(.55, .85);
+    P(() => { ctx.moveTo(8.6, 11.7); ctx.quadraticCurveTo(8.1, 11.5, 7.9, 10.9); ctx.moveTo(13.3, 8.3); ctx.lineTo(13.5, 10.3); }); ctx.pencil(.22, .4);
+    if (old) {
+      P(() => { ctx.moveTo(1, -10.8); ctx.quadraticCurveTo(6, -11.8, 11, -10.6); ctx.moveTo(2, -12.8); ctx.quadraticCurveTo(6, -13.8, 10.5, -12.7); ctx.moveTo(.6, -3.2); ctx.lineTo(-1.4, -4.2); ctx.moveTo(.8, -2.4); ctx.lineTo(-1.3, -2.2); ctx.moveTo(.9, -1.6); ctx.lineTo(-.8, -.6); ctx.moveTo(2.4, -1.1); ctx.quadraticCurveTo(4.6, .2, 6.7, -1.5); ctx.moveTo(11, 6.9); ctx.quadraticCurveTo(8.6, 9.4, 8.4, 12.6); ctx.moveTo(2, 14); ctx.quadraticCurveTo(4, 17, 7, 17.6); }); ctx.pencil(.26, .42);
+    }
+    if (l.patch) { P(() => ctx.ellipse(4, -3.2, 3.8, 2.9, 0, 0, Math.PI * 2)); ctx.wash('#2a2420'); P(() => { ctx.moveTo(-14, -9); ctx.lineTo(13, -9.5); }); ctx.pencil(.7); }
+    if (l.stubble) { ctx.fillStyle = 'rgba(40,30,22,.3)'; for (let i = 0; i < 90; i++) { const t = R(), x = -6 + t * 19, y = 9 + Math.sin(t * Math.PI) * 9 + R() * 3; P(() => ctx.arc(x, y, .28, 0, Math.PI * 2)); ctx.fill(); } }
     }
     if (l.orc) {
       P(() => ctx.ellipse(6, -5.5, 10, 3.2, 0, 0, Math.PI * 2)); ctx.soft('rgba(20,14,8,.55)', 1.2);
@@ -1055,31 +1092,94 @@ const ILL = (() => {
     }
     // barba
     if (l.beard) {
-      const Lb = [5, 18, 34, 58][l.blen || 0];
-      const bp = () => { ctx.moveTo(-7.5, 2); ctx.quadraticCurveTo(-8.5, 14 + Lb * .3, -1, 19 + Lb * .5); ctx.quadraticCurveTo(4, 22 + Lb, 8, 21 + Lb); ctx.quadraticCurveTo(14.5, 15 + Lb * .45, 13.4, 13); ctx.quadraticCurveTo(10, 14.4, 6.5, 13.2); ctx.quadraticCurveTo(3, 10, -1, 7.5); ctx.quadraticCurveTo(-4, 5, -7.5, 2); ctx.closePath(); };
-      P(bp); ctx.wash(l.beard); ctx.save(); ctx.clip(); P(() => ctx.ellipse(-4, 16 + Lb * .5, 10, 8 + Lb * .4, 0, 0, Math.PI * 2)); ctx.soft('rgba(40,30,20,.25)', 3); ctx.restore();
-      P(() => { for (let i = 0; i < 16; i++) { const x0 = -6 + i * 1.2; ctx.moveTo(x0 + 2, 8 + (i < 6 ? 0 : 5)); ctx.bezierCurveTo(x0, 14 + Lb * .4, x0 + 2, 16 + Lb * .7, x0 + 3 + (R() - .5) * 4, 15 + Lb * (.7 + R() * .3)); } }); ctx.pencil(.28, .5);
-      P(bp); ctx.pencil(.45, .55);
-      P(() => { ctx.moveTo(13, 8); ctx.quadraticCurveTo(10, 8.4, 7, 10.8); ctx.quadraticCurveTo(5.8, 13, 5.2, 15); ctx.quadraticCurveTo(8, 11.8, 13.3, 10.4); ctx.closePath(); }); ctx.wash(darker(l.beard, .92)); ctx.pencil(.35, .6);
+      const Lb = [5, 18, 34, 58][l.blen || 0], bc = l.beard, bd = darker(bc, .62), bl = OLD_HAIR.has(bc) || lum(bc).l > .6;
+      const bp = () => { ctx.moveTo(-5.6, 0); ctx.quadraticCurveTo(-8.2, 9 + Lb * .25, -2.6, 16 + Lb * .5); ctx.quadraticCurveTo(3, 21 + Lb, 8.5, 21 + Lb * .95); ctx.quadraticCurveTo(14.8, 16.5 + Lb * .55, 13.9, 13.2); ctx.quadraticCurveTo(12, 14.6, 9.6, 13.9); ctx.quadraticCurveTo(7.6, 12.8, 7.3, 11.2); ctx.quadraticCurveTo(5.6, 7.8, 1.2, 6.8); ctx.quadraticCurveTo(-3, 5.4, -5.6, 0); ctx.closePath(); };
+      const yb = (x) => { const t = clamp01((x + 4) / 18); return 16 + Lb * .5 + (21 + Lb - 16 - Lb * .5) * Math.sin(t * Math.PI * .8) * 1.05 - (t > .8 ? (t - .8) * 5 * (6 + Lb * .4) : 0); };
+      const yt = (x) => x < 1.2 ? 0 + (x + 5.6) / 6.8 * 6.8 : x < 7.3 ? 6.8 + (x - 1.2) / 6.1 * 4.4 : 11.2 + (x - 7.3) / 6.6 * 2.6;
+      P(bp); ctx.wash(bc);
+      ctx.save(); P(bp); ctx.clip();
+      P(() => ctx.ellipse(-3.5, 11 + Lb * .5, 6.5, 8 + Lb * .45, 0, 0, Math.PI * 2)); ctx.soft('rgba(28,20,14,.32)', 3);
+      P(() => ctx.ellipse(5, 23 + Lb * .9, 10, 4 + Lb * .15, 0, 0, Math.PI * 2)); ctx.soft('rgba(28,20,14,.28)', 2.5);
+      P(() => ctx.ellipse(10.4, 16 + Lb * .32, 2.6, 4 + Lb * .22, -.1, 0, Math.PI * 2)); ctx.soft(bl ? 'rgba(255,255,252,.45)' : 'rgba(255,248,236,.25)', 1.6);
+      P(() => { for (let i = 0; i < 40; i++) { const x = -5 + R() * 18.5, y0 = yt(x) + R() * 2, y1 = yb(x) * (.8 + R() * .22), xe = x + (5 - x) * .25 + (R() - .5) * 2; ctx.moveTo(x, y0); ctx.bezierCurveTo(x + (R() - .5) * 2, y0 + (y1 - y0) * .4, xe + (R() - .5) * 2, y0 + (y1 - y0) * .7, xe, y1); } }); ctx.strokeStyle = bd; ctx.lineWidth = .32; ctx.stroke();
+      P(() => { for (let i = 0; i < 16; i++) { const x = 2 + R() * 11, y0 = yt(x) + 1 + R() * 3, y1 = yb(x) * (.75 + R() * .2); ctx.moveTo(x, y0); ctx.quadraticCurveTo(x + (R() - .5) * 2, (y0 + y1) / 2, x + (5 - x) * .2, y1); } }); ctx.strokeStyle = bl ? 'rgba(255,255,255,.6)' : 'rgba(255,246,228,.3)'; ctx.lineWidth = .3; ctx.stroke();
+      ctx.restore();
+      P(() => { for (let i = 0; i < 9; i++) { const x = -1 + R() * 13, y = yb(x) * (.97 + R() * .03); ctx.moveTo(x, y - 2); ctx.quadraticCurveTo(x + (R() - .5) * 2, y, x + (5 - x) * .1 + (R() - .5) * 2, y + 1.5 + R() * 2.5); } }); ctx.pencil(.22, .5);
+      P(bp); ctx.pencil(.3, .4);
+      const mp = () => { ctx.moveTo(13.7, 8.4); ctx.quadraticCurveTo(11, 8.2, 8.6, 10.6); ctx.quadraticCurveTo(7, 12.8, 6.3, 15.6); ctx.quadraticCurveTo(8.6, 12.4, 10.8, 11.6); ctx.quadraticCurveTo(12.6, 11.1, 13.9, 11.1); ctx.closePath(); };
+      P(mp); ctx.wash(darker(bc, .9));
+      ctx.save(); P(mp); ctx.clip(); P(() => ctx.ellipse(9, 12.5, 3, 2, 0, 0, Math.PI * 2)); ctx.soft('rgba(28,20,14,.3)', 1); ctx.restore();
+      P(() => { for (let i = 0; i < 9; i++) { const t = i / 8; ctx.moveTo(13.4 - t * 3.4, 8.6 + t * .8); ctx.quadraticCurveTo(10.6 - t * 3, 10.4 + t, 8.4 - t * 1.6, 12.6 + t * 2.6); } }); ctx.pencil(.2, .45);
+      P(mp); ctx.pencil(.3, .5);
     }
     ctx.restore(); // fin escala de cabeza
     // pelo sobre el cráneo
+    ctx.save(); ctx.scale(sx, 1);
     if (!l.hood) {
-      const cap = () => { ctx.moveTo(12.6, -11); ctx.quadraticCurveTo(11, -20, 3, -24.5); ctx.quadraticCurveTo(-12, -26.5, -16.8, -12); ctx.quadraticCurveTo(-18, -2, -12, longH ? 6 : 5); ctx.lineTo(-9, 1); ctx.quadraticCurveTo(-10, -6, -4, -10); ctx.quadraticCurveTo(1, -14.5, 6, -14); ctx.quadraticCurveTo(10, -13.5, 12.6, -11); ctx.closePath(); };
+      const hl = OLD_HAIR.has(hair) || lum(hair).l > .6, hd = darker(hair[0] === '#' ? hair : '#3a2a1a', hl ? .74 : .6);
+      const cap = () => { ctx.moveTo(12.2, -12.6); ctx.quadraticCurveTo(13.8, -22.4, 3.5, -27.4); ctx.bezierCurveTo(-9, -29.6, -19.8, -22, -19, -8); ctx.quadraticCurveTo(-18.8, 1, longH ? -14.5 : -13.4, longH ? 14 : 8.5); ctx.quadraticCurveTo(-12, 1, -10.6, -4.6); ctx.quadraticCurveTo(-8.4, -6.8, -6, -6.2); ctx.quadraticCurveTo(-5.2, -2, -5.4, 2.4); ctx.lineTo(-3.9, 1.8); ctx.quadraticCurveTo(-4.4, -6.5, -1.2, -10.6); ctx.quadraticCurveTo(4.5, -14.6, 12.2, -12.6); ctx.closePath(); };
+      const earPath = () => {
+        ctx.beginPath();
+        if (l.ears === 'orc') (() => { ctx.moveTo(-5.8, -3); ctx.quadraticCurveTo(-16, -6, -25, -14); ctx.quadraticCurveTo(-17, 0, -10, 6.5); ctx.quadraticCurveTo(-8, 8.6, -6, 7); ctx.closePath(); })();
+        else if (l.ears === 'elf') (() => { ctx.moveTo(-6.4, -2.6); ctx.quadraticCurveTo(-9.6, -6.4, -13, -12.2); ctx.quadraticCurveTo(-12.2, -4.5, -10.4, 5.4); ctx.quadraticCurveTo(-8.8, 8.4, -6.6, 7); ctx.closePath(); })();
+        else if (l.ears === 'hobbit') (() => { ctx.moveTo(-6.3, -3); ctx.quadraticCurveTo(-10, -6, -11.8, -8.6); ctx.quadraticCurveTo(-12.2, 0, -10.3, 6); ctx.quadraticCurveTo(-8.7, 8.6, -6.6, 7.2); ctx.closePath(); })();
+        else (() => { ctx.moveTo(-6.4, -3.2); ctx.bezierCurveTo(-11, -6, -12.4, 1.2, -10.1, 6.1); ctx.quadraticCurveTo(-8.6, 8.7, -6.6, 7.2); ctx.closePath(); })();
+      };
+      const ear = () => {
+        earPath();
+        ctx.wash(skin);
+        ctx.save(); ctx.clip(); P(() => ctx.ellipse(-8.5, 2, 1.6, 3.4, 0, 0, Math.PI * 2)); ctx.soft('rgba(110,60,42,.42)', 1); P(() => ctx.ellipse(-11.5, -2, 1.6, 7, .25, 0, Math.PI * 2)); ctx.soft('rgba(110,60,42,.28)', 1); P(() => ctx.ellipse(-6.6, 0, 1, 5, 0, 0, Math.PI * 2)); ctx.soft('rgba(90,50,32,.3)', .8); P(() => ctx.rect(-26, -20, 22, 30)); ctx.soft('rgba(96,56,36,.22)', 1); ctx.restore();
+        earPath(); ctx.pencil(.34, .55);
+        P(() => { ctx.moveTo(-9.2, -2); ctx.quadraticCurveTo(-10.8, 1.4, -9.1, 5.2); if (l.ears === 'elf') { ctx.moveTo(-9.2, -2); ctx.quadraticCurveTo(-10.6, -6.4, -12.2, -10.6); } ctx.moveTo(-7.4, 4.6); ctx.quadraticCurveTo(-8.3, 5.9, -7.4, 6.7); }); ctx.pencil(.25, .42);
+      };
+      if (l.ears !== 'elf' && !(l.helm && l.ears !== 'orc')) ear();
+      const shadeCap = (pth) => {
+        ctx.save(); P(pth); ctx.clip();
+        P(() => ctx.ellipse(-15, -2, 7, 17, .1, 0, Math.PI * 2)); ctx.soft('rgba(18,12,8,.4)', 3);
+        P(() => ctx.ellipse(-6, -4, 3, 6, 0, 0, Math.PI * 2)); ctx.soft('rgba(18,12,8,.3)', 1.5);
+        P(() => ctx.ellipse(-1, -23, 11, 2.6, -.12, 0, Math.PI * 2)); ctx.soft(hl ? 'rgba(255,255,252,.5)' : 'rgba(255,250,238,.32)', 1.6);
+        ctx.restore();
+      };
       if (hob || l.bushy) {
-        P(cap); ctx.wash(hair);
-        for (let i = 0; i < 16; i++) { const a = Math.PI * (.95 + i * .075), r = l.bushy ? 21 : 18; P(() => ctx.arc(-2 + Math.cos(a) * r, -8 + Math.sin(a) * r * .95, l.bushy ? 5 : 3.6, 0, Math.PI * 2)); ctx.wash(hair); ctx.pencil(.35, .55); }
-        P(() => { for (let i = 0; i < 12; i++) { const x = -14 + R() * 24, y = -22 + R() * 12; ctx.moveTo(x + 2, y); ctx.arc(x, y, 2, 0, Math.PI * 1.4); } }); ctx.pencil(.3, .5);
+        const big = l.bushy ? 1.12 : 1;
+        P(cap); ctx.wash(hair); shadeCap(cap);
+        const curl = (cx, cy, rr) => {
+          P(() => ctx.ellipse(cx, cy, rr, rr * .86, 0, 0, Math.PI * 2)); ctx.wash(hair);
+          ctx.save(); P(() => ctx.ellipse(cx, cy, rr, rr * .86, 0, 0, Math.PI * 2)); ctx.clip();
+          P(() => ctx.ellipse(cx + rr * .25, cy + rr * .55, rr * 1.05, rr * .6, 0, 0, Math.PI * 2)); ctx.soft('rgba(18,12,8,.38)', rr * .3);
+          P(() => ctx.ellipse(cx - rr * .2, cy - rr * .4, rr * .5, rr * .3, -.3, 0, Math.PI * 2)); ctx.soft(hl ? 'rgba(255,255,252,.5)' : 'rgba(255,250,236,.34)', rr * .2);
+          ctx.restore();
+          P(() => { ctx.moveTo(cx + rr * .62, cy - rr * .1); ctx.arc(cx, cy - rr * .05, rr * .62, -.15, Math.PI * 1.25); ctx.moveTo(cx + rr * .3, cy + rr * .05); ctx.arc(cx + rr * .02, cy, rr * .3, 0, Math.PI * 1.4); }); ctx.pencil(.22, .5);
+          P(() => ctx.arc(cx, cy, rr * .98, Math.PI * .1, Math.PI * .95)); ctx.pencil(.28, .55);
+        };
+        const pts = [];
+        for (let i = 0; i < 24; i++) { const a = Math.PI * (.74 + i * .052), r = 18.5 * big + (R() - .5) * 2; pts.push([-2 + Math.cos(a) * r * .97, -8.5 + Math.sin(a) * r * .97, 3.7 * big * (.8 + R() * .4)]); }
+        for (let i = 0; i < 9; i++) pts.push([-12 + R() * 18, -24 + R() * 9, 3.4 * big * (.8 + R() * .3)]);
+        for (let i = 0; i < 4; i++) pts.push([4 + i * 2.3, -14.6 + (R() - .5) * 2, 2.6 * (.85 + R() * .3)]);
+        for (const [x, y, r] of pts) curl(x, y, r);
       } else if (!l.hat) {
-        P(cap); ctx.wash(hair); ctx.save(); ctx.clip(); P(() => ctx.ellipse(-12, -4, 8, 16, 0, 0, Math.PI * 2)); ctx.soft('rgba(20,14,10,.25)', 3); P(() => ctx.ellipse(2, -21, 6, 2.5, -.2, 0, Math.PI * 2)); ctx.soft('rgba(255,250,235,.35)', 2); ctx.restore();
-        P(() => { for (let i = 0; i < 16; i++) { const a = i / 15; ctx.moveTo(11 - a * 4, -12 - a * 10); ctx.quadraticCurveTo(-2 - a * 4, -22 + a * 4, -15 + a * 2, -6 + a * 8); } }); ctx.pencil(.3, .55);
-        P(cap); ctx.pencil(.35, .35);
+        P(cap); ctx.wash(hair); shadeCap(cap);
+        ctx.save(); P(cap); ctx.clip();
+        const bz = (p0, p1, p2, p3, t) => { const u = 1 - t; return [u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0], u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1]]; };
+        const Bk = (t) => t < .62 ? bz([3.5, -27.4], [-9, -29.6], [-19.8, -22], [-19, -8], t / .62) : [-19 + (t - .62) / .38 * 5.6, -8 + (t - .62) / .38 * (longH ? 22 : 16.5)];
+        const Hl = (t) => t < .55 ? [12.2 - t / .55 * 13.4, -12.6 + t / .55 * 2] : [-1.2 - (t - .55) / .45 * 3.4, -10.6 + (t - .55) / .45 * 12.6];
+        const part = fem || longH;
+        const strands = (n, col, w, jit) => { P(() => { for (let i = 0; i < n; i++) { const t = (i + R() * .8) / n, e = Bk(Math.min(1, .05 + t * .97)), s0 = part ? [4 + (R() - .5) * 3, -26.6 + R()] : Hl(t), m = [(s0[0] + e[0]) / 2, (s0[1] + e[1]) / 2], nrm = part ? [-3, -2] : [-2.5 - (1 - t) * 3, -5 * (1 - t) - 1]; ctx.moveTo(s0[0], s0[1]); ctx.bezierCurveTo(s0[0] + nrm[0] * .6 + (R() - .5) * jit, s0[1] + nrm[1] + (R() - .5) * jit, m[0] + nrm[0] + (R() - .5) * jit, m[1] + nrm[1] * .5, e[0] + (R() - .5) * 1.5, e[1] + (R() - .5) * 1.5); } }); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke(); };
+        strands(part ? 26 : 34, hd, .3, part ? .8 : 1.6);
+        if (part) { P(() => { for (let i = 0; i < 8; i++) { const t = i / 7, e = Hl(.08 + t * .84), s0 = [4 + (R() - .5) * 2, -26.4]; ctx.moveTo(s0[0], s0[1]); ctx.quadraticCurveTo((s0[0] + e[0]) / 2 + 2, (s0[1] + e[1]) / 2 - 2, e[0], e[1]); } }); ctx.strokeStyle = hd; ctx.lineWidth = .28; ctx.stroke(); }
+        strands(12, hl ? 'rgba(255,255,255,.55)' : 'rgba(255,248,232,.34)', .3, 1);
+        ctx.restore();
+        P(cap); ctx.pencil(.32, .4);
+        if (!l.helm) for (let i = 0; i < 7; i++) { const t = .55 + i * .062, p = Bk(t), q = Bk(t + .04), dx = -(q[1] - p[1]), dy = q[0] - p[0], ln = Math.hypot(dx, dy) || 1, o = 1.6 + R() * 2; P(() => { ctx.moveTo(p[0], p[1]); ctx.quadraticCurveTo(p[0] + dx / ln * o * .4 + (q[0] - p[0]) * .8, p[1] + dy / ln * o * .4 + (q[1] - p[1]) * .8, q[0] + dx / ln * o + (q[0] - p[0]) * .6, q[1] + dy / ln * o * .6 + 1.5); ctx.quadraticCurveTo(q[0], q[1] + .5, q[0] - (q[0] - p[0]) * .2, q[1] - (q[1] - p[1]) * .2); ctx.closePath(); }); ctx.wash(hair); ctx.pencil(.2, .4); }
+        if (!fem && !old) for (let i = 0; i < 3; i++) { const x = 6.5 + i * 2.2 + R(), y = -13.2 + i * .2; P(() => { ctx.moveTo(x - 1.4, y); ctx.quadraticCurveTo(x + 1.6, y + 1.2, x + 1.4 + R(), y + 3 + R() * 1.5); ctx.quadraticCurveTo(x + .6, y + 1.4, x - .2, y - .4); ctx.closePath(); }); ctx.wash(hair); ctx.pencil(.22, .45); }
       }
+      if (l.ears === 'elf') ear();
     } else {
       P(() => { ctx.moveTo(14.5, -12); ctx.quadraticCurveTo(12, -28, -2, -30); ctx.quadraticCurveTo(-21, -29, -22, -8); ctx.quadraticCurveTo(-22, 10, -15, 22); ctx.lineTo(-9, 12); ctx.quadraticCurveTo(-11, -4, -4, -11); ctx.quadraticCurveTo(4, -16, 14.5, -12); ctx.closePath(); }); ctx.wash(l.hood); ctx.pencil(.6);
       P(() => { ctx.moveTo(13, -14); ctx.quadraticCurveTo(0, -18, -8, -6); ctx.moveTo(-6, -24); ctx.quadraticCurveTo(-16, -16, -18, 4); }); ctx.pencil(.35, .5);
       ctx.save(); P(() => { ctx.moveTo(14.5, -12); ctx.quadraticCurveTo(4, -17, -4, -11); ctx.lineTo(-4, 0); ctx.lineTo(15, 0); ctx.closePath(); }); ctx.clip(); P(() => ctx.rect(-4, -12, 20, 8)); ctx.soft('rgba(40,28,20,.25)', 2); ctx.restore();
     }
+    ctx.restore(); // fin escala del pelo
     // tocados
     if (l.hat === 'tom') {
       P(() => ctx.ellipse(0, -19, 22, 5, -.1, 0, Math.PI * 2)); ctx.wash('#4f72b0'); ctx.pencil(.5);
