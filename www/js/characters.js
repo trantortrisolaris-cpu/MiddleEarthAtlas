@@ -13,6 +13,8 @@ const RAZAS = {
   dragon: { n: 'Dragón', c: '#a3261b' },
   mal: { n: 'Siervo del Enemigo', c: '#2a1f14' },
   otro: { n: 'Otros seres', c: '#6d7a2a' },
+  anillo: { n: 'Anillo de Poder', c: '#b8901f' },
+  joya: { n: 'Silmaril', c: '#5f86b8' },
 };
 const OBRAS = { S: 'El Silmarillion', H: 'El Hobbit', A: 'El Señor de los Anillos', C: 'Cuentos Inconclusos' };
 
@@ -299,4 +301,54 @@ const CHARACTERS = [
     desc: 'Señor de los Éothéod, que cabalgó desde el norte para salvar a Gondor en el Campo de Celebrant. Recibió Calenardhon y fundó el reino de Rohan.',
     route: [[TA(2501), [1520, 240]], [TA(2510, 3), [1520, 240]], [TA(2510, 4, 15), 'celebrant'], [TA(2510, 6), 'aldburg'], [TA(2545), 'aldburg'], [TA(2545.1), null]] },
 ];
+// ================= Objetos: los Silmarils y los Anillos de Poder =================
+// Su recorrido sigue al portador de cada momento: follow() copia el trayecto de un personaje entre dos fechas.
+function follow(id, t0, t1) {
+  const c = CHARACTERS.find((x) => x.id === id), out = [];
+  let act = null;
+  for (const k of c.route) { if (k[0] <= t0) act = k; else if (k[0] < t1) out.push(k); }
+  return (act ? [[t0, act[1]]] : []).concat(out);
+}
+const SIL_ANTES = [[YT(1450), 'aman'], [YT(1495), 'aman'], [YT(1495.3), 'angband']];
+CHARACTERS.push(
+  { id: 'unico', n: 'El Anillo Único', short: 'El Anillo Único', alias: 'el Anillo Regente, el Tesoro, la Perdición de Isildur', raza: 'anillo', obra: ['S', 'H', 'A'], gem: '#e0b43c', obj: 'unico',
+    vida: 'Forjado c. S.E. 1600 · destruido el 25 de marzo de T.E. 3019',
+    desc: 'Un anillo de oro liso, sin gema, que Sauron forjó en secreto en el fuego del Orodruin y en el que vertió gran parte de su poder para dominar a los demás Anillos. En el fuego aparece una inscripción en la Lengua Negra. Se lo arrebató Isildur, se perdió en el Anduin, lo encontró Déagol y lo robó Gollum. Bilbo lo halló en la oscuridad de las Montañas Nubladas y Frodo lo llevó hasta las Grietas del Destino.',
+    route: [[SA(1600), 'mountdoom'], [SA(1601), 'baraddur'], [SA(1696), 'baraddur'], [SA(1697), 'ostinedhil'], [SA(1699), 'ostinedhil'], [SA(1700), 'baraddur'],
+      [SA(3261), 'baraddur'], [SA(3262), 'umbar'], [SA(3263), 'armenelos'], [SA(3319), 'armenelos'], [SA(3320), 'baraddur'], [SA(3440), 'baraddur'], [SA(3441), 'mountdoom'],
+      [TA(1), 'minastirith'], [TA(2, 9), 'minastirith'], [TA(2, 10, 5), 'gladden'], [TA(2463), 'gladden'], [TA(2470), 'goblintown']]
+      .concat(follow('bilbo', TA(2941, 7, 10), TA(3001, 9, 22)), follow('frodo', TA(3001, 9, 22), TA(3019, 3, 25)), [[TA(3019, 3, 25), 'mountdoom'], [TA(3019, 3, 25.1), null]]) },
+  { id: 'narya', n: 'Narya', short: 'Narya', alias: 'el Anillo de Fuego, el Rojo', raza: 'anillo', obra: ['S', 'A'], gem: '#c8381f', obj: 'tres',
+    vida: 'Forjado c. S.E. 1590 · parte hacia el Oeste en T.E. 3021',
+    desc: 'Uno de los Tres anillos de los Elfos, con una piedra roja como el fuego. Celebrimbor se lo dio a Gil-galad, que lo confió a Círdan. Círdan se lo entregó a Gandalf a su llegada a los Puertos Grises: «con él podrás reavivar los corazones en un mundo que se enfría».',
+    route: [[SA(1590), 'ostinedhil'], [SA(1693), 'ostinedhil'], [SA(1694), 'mithlond']].concat(follow('gandalf', TA(1000), TA(3021, 9, 29)), [[TA(3021, 9, 29), 'mithlond'], [TA(3021, 9, 30), null]]) },
+  { id: 'nenya', n: 'Nenya', short: 'Nenya', alias: 'el Anillo de Agua, el Anillo de Diamante', raza: 'anillo', obra: ['S', 'A'], gem: '#e8eef2', obj: 'tres',
+    vida: 'Forjado c. S.E. 1590 · parte hacia el Oeste en T.E. 3021',
+    desc: 'El Anillo de Adamante, de mithril con una piedra blanca que brilla como una estrella. Lo llevaba Galadriel, y gracias a él Lothlórien se mantuvo intacta y sin mancha mientras pasaban los siglos.',
+    route: [[SA(1590), 'ostinedhil'], [SA(1693), 'ostinedhil']].concat(follow('galadriel', SA(1694), TA(3021, 9, 29)), [[TA(3021, 9, 29), 'mithlond'], [TA(3021, 9, 30), null]]) },
+  { id: 'vilya', n: 'Vilya', short: 'Vilya', alias: 'el Anillo de Aire, el Anillo de Zafiro', raza: 'anillo', obra: ['S', 'A'], gem: '#2f62b0', obj: 'tres',
+    vida: 'Forjado c. S.E. 1590 · parte hacia el Oeste en T.E. 3021',
+    desc: 'El más poderoso de los Tres, de oro con una gran piedra azul. Gil-galad lo guardó en Lindon y, antes de la Última Alianza, se lo entregó a Elrond, que con él protegió Rivendel durante toda la Tercera Edad.',
+    route: [[SA(1590), 'ostinedhil'], [SA(1693), 'ostinedhil'], [SA(1694), 'mithlond'], [SA(1700), 'mithlond']].concat(follow('elrond', SA(1701), TA(3021, 9, 29)), [[TA(3021, 9, 29), 'mithlond'], [TA(3021, 9, 30), null]]) },
+  { id: 'siete', n: 'Los Siete Anillos', short: 'Los Siete', alias: 'anillos de los Señores Enanos', raza: 'anillo', obra: ['S', 'A'], gem: '#3f8a5a', obj: 'siete',
+    vida: 'Forjados en Eregion · el último, arrebatado en T.E. 2845',
+    desc: 'Siete anillos de oro con gemas que Sauron y los herreros de Eregion forjaron para los Enanos. No los volvieron espectros, pero encendieron en ellos la codicia del oro. Cuatro los consumieron los dragones y los demás volvieron a Sauron. El mapa sigue al Anillo de Durin, el último de los Siete, que pasó de rey en rey hasta que Sauron se lo arrebató a Thráin en las mazmorras de Dol Guldur.',
+    route: [[SA(1550), 'ostinedhil'], [SA(1600), 'moria'], [TA(1981), 'moria'], [TA(1999), 'erebor'], [TA(2210), [1650, 215]], [TA(2589), [1650, 215]], [TA(2590), 'erebor'], [TA(2770), 'erebor'], [TA(2771), 'dunland'], [TA(2790), 'dunland'], [TA(2802), 'ered_luin'], [TA(2841), 'ered_luin'], [TA(2845), 'dolguldur'], [TA(2845.1), null]] },
+  { id: 'nueve', n: 'Los Nueve Anillos', short: 'Los Nueve', alias: 'anillos de los Hombres Mortales', raza: 'anillo', obra: ['S', 'A'], gem: '#1d1712', obj: 'nueve',
+    vida: 'Forjados en Eregion · destruidos con el Único en T.E. 3019',
+    desc: 'Nueve anillos para los Hombres Mortales, condenados a morir. Sauron se apoderó de ellos al arrasar Eregion y se los dio a reyes, hechiceros y guerreros, que se volvieron sus esclavos: los Nazgûl, los Espectros del Anillo. El mapa sigue al Rey Brujo, el más poderoso de ellos.',
+    route: [[SA(1500), 'ostinedhil'], [SA(1697), 'ostinedhil'], [SA(1699), 'baraddur']].concat(follow('witchking', SA(2251), TA(3019, 3, 15.2)), [[TA(3019, 3, 15.2), null]]) },
+  { id: 'sil_beren', n: 'El Silmaril de Beren y Lúthien', short: 'Silmaril de Lúthien', alias: 'la Estrella de Eärendil', raza: 'joya', obra: ['S'], gem: '#dff3ff', obj: 'silmaril',
+    vida: 'Forjado en Aman · brilla en el cielo desde P.E. 542',
+    desc: 'Uno de los tres Silmarils que Fëanor forjó con la luz de los Dos Árboles. Beren lo cortó de la Corona de Hierro de Morgoth; pasó a Thingol, al Nauglamír, a Lúthien, a Dior y a Elwing. Eärendil lo llevó en la frente hasta Valinor y hoy navega con él por el cielo: es la estrella de la tarde.',
+    route: SIL_ANTES.concat([[FA(466), 'angband'], [FA(466.15), [610, 330]], [FA(466.3), 'menegroth'], [FA(502), 'menegroth'], [FA(502.3), [800, 560]], [FA(503), 'tolgalen'], [FA(505), 'tolgalen'], [FA(505.5), 'menegroth'], [FA(506), 'menegroth'], [FA(506.5), 'sirionhavens'], [FA(538), 'sirionhavens'], [FA(538.3), 'balar_h'], [FA(542), 'aman'], [FA(542.5), null]]) },
+  { id: 'sil_maedhros', n: 'El Silmaril de Maedhros', short: 'Silmaril de Maedhros', alias: 'la joya de la tierra', raza: 'joya', obra: ['S'], gem: '#ffe6b0', obj: 'silmaril',
+    vida: 'Forjado en Aman · enterrado en el fuego en P.E. 587',
+    desc: 'Tras la caída de Thangorodrim, Maedhros robó uno de los Silmarils de la corona de Morgoth, pero la joya le quemó la mano: ya no tenía derecho a ella. Desesperado, se arrojó con el Silmaril a una sima de fuego. Quedó en las entrañas de la tierra.',
+    route: SIL_ANTES.concat([[FA(587), 'angband'], [FA(587.3), 'thangorodrim'], [FA(587.5), [600, 190]], [FA(587.6), null]]) },
+  { id: 'sil_maglor', n: 'El Silmaril de Maglor', short: 'Silmaril de Maglor', alias: 'la joya del mar', raza: 'joya', obra: ['S'], gem: '#cfe0ff', obj: 'silmaril',
+    vida: 'Forjado en Aman · arrojado al mar en P.E. 587',
+    desc: 'El tercer Silmaril lo tomó Maglor, hermano de Maedhros. También a él lo abrasaba, y lo arrojó al mar. Desde entonces Maglor vaga por las costas cantando su pena junto a las olas.',
+    route: SIL_ANTES.concat([[FA(587), 'angband'], [FA(587.3), 'thangorodrim'], [FA(587.7), [300, 560]], [FA(587.8), null]]) },
+);
 const CHAR = Object.fromEntries(CHARACTERS.map(c => [c.id, c]));

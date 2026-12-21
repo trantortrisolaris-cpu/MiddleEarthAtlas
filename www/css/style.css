@@ -138,6 +138,7 @@ a { color: inherit; }
 #char-list .wh { margin-left: auto; font-size: 12px; font-style: italic; color: var(--ink-soft); text-align: right; max-width: 110px; }
 
 #v-detail .d-body { padding: 14px 22px 14px; overflow-y: auto; min-height: 0; }
+.d-illus { display: block; width: 100%; aspect-ratio: 360 / 200; height: auto; margin: 0 0 12px; border-radius: 2px; box-shadow: 0 2px 8px rgba(42,31,20,.25); background: #f3e8c8; }
 .d-kind { font-family: 'FellSC', var(--serif); font-size: 13px; letter-spacing: .06em; color: var(--ink-soft); }
 .d-title { margin: 4px 0 2px; font-family: var(--uncial); font-weight: normal; font-size: 25px; color: var(--ink); line-height: 1.15; display: flex; align-items: center; gap: 10px; }
 .d-title .tok { width: 30px; height: 30px; font-size: 16px; }
@@ -215,6 +216,8 @@ dialog#about .close { position: absolute; top: 8px; right: 12px; background: non
 
 /* ---------- móvil ---------- */
 @media (max-width: 760px) {
+  .d-illus { float: right; width: 46%; margin: 2px 0 8px 12px; }
+  .d-actions, .d-sec, .d-list, .c-who { clear: both; }
   :root { --tl-h: 120px; }
   #header { left: 8px; right: 8px; top: 8px; width: auto; padding: 8px 10px; }
   #header h1 { font-size: 19px; }
@@ -250,3 +253,6 @@ dialog#about .close { position: absolute; top: 8px; right: 12px; background: non
 .get-app a { display: inline-block; padding: 6px 12px; border: 1px solid var(--ink); background: #fbf4df; color: var(--red, #9b2a1b); font-family: 'FellSC', serif; text-decoration: none; }
 .get-app a:hover { background: #fff6dc; }
 .in-app .get-app { display: none; }
+.tok-obj { background: #f6ecd0; padding: 1px; }
+.tok-obj.gem { background: #1f3552; }
+.tok-obj svg { width: 100%; height: 100%; display: block; }
