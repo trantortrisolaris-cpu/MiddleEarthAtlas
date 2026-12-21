@@ -955,6 +955,18 @@ const ILL = (() => {
     P(() => { ctx.moveTo(hx - 8, ny); ctx.quadraticCurveTo(hx - 12, ny + 50, hx - 18, H + 10); ctx.lineTo(hx + 28, H + 10); ctx.quadraticCurveTo(hx + 20, ny + 50, hx + 11, ny); ctx.closePath(); });
     ctx.wash(vest); ctx.pencil(.55);
     ctx.save(); ctx.clip(); P(() => ctx.rect(hx - 20, ny, 14, H)); ctx.soft('rgba(30,22,16,.25)', 3); ctx.restore();
+    if (!l.orc && !l.faceless) {
+      const tc = l.trim || (l.circlet || l.crown ? '#d2b257' : l.ears === 'elf' ? '#dfe2e4' : mixC(cloak[0] === '#' ? cloak : '#7a6a4a', '#d8c690', .5));
+      if (l.armor) { P(() => { for (let r = 0; r < 14; r++) for (let q = 0; q < 6; q++) { const mx = hx - 10 + q * 6 + (r % 2) * 3, my = ny + 6 + r * 5; ctx.moveTo(mx + 3, my); ctx.arc(mx, my, 3, 0, Math.PI); } }); ctx.pencil(.3, .45); P(() => ctx.rect(hx - 12, ny, 40, H)); ctx.soft('rgba(150,156,166,.18)', 2); }
+      for (const e of [[[hx - 8, ny], [hx - 12, ny + 50], [hx - 18, H + 10]], [[hx + 11, ny], [hx + 20, ny + 50], [hx + 28, H + 10]]]) {
+        const bz = (t, i) => (1 - t) * (1 - t) * e[0][i] + 2 * (1 - t) * t * e[1][i] + t * t * e[2][i];
+        P(() => { ctx.moveTo(e[0][0], e[0][1]); ctx.quadraticCurveTo(e[1][0], e[1][1], e[2][0], e[2][1]); }); brush(tc, 3.4); ctx.pencil(.3, .45);
+        P(() => { for (let t = .06; t < 1; t += .075) { const x = bz(t, 0), y = bz(t, 1); ctx.moveTo(x, y - 1.3); ctx.lineTo(x + 1, y); ctx.lineTo(x, y + 1.3); ctx.lineTo(x - 1, y); ctx.closePath(); } }); ctx.globalAlpha = .6; ctx.wash(mixC(tc, '#3a2a1a', .5)); ctx.globalAlpha = 1;
+      }
+      // cinturón
+      P(() => { ctx.moveTo(hx - 13, ny + 64); ctx.quadraticCurveTo(hx + 6, ny + 69, hx + 25, ny + 64); ctx.lineTo(hx + 25.5, ny + 70); ctx.quadraticCurveTo(hx + 6, ny + 75, hx - 13.5, ny + 70); ctx.closePath(); }); ctx.wash('#5a4030'); ctx.pencil(.35, .7);
+      P(() => ctx.rect(hx + 3, ny + 65.5, 6, 6)); ctx.wash(l.ears === 'elf' ? '#d8dce0' : '#c8a24a'); ctx.pencil(.3, .8);
+    }
     if (l.armor) {
       for (const [x, y, rx, rot] of [[hx - sw * .66, ny + 16, sw * .34, .35], [hx + sw * .6, ny + 14, sw * .32, -.3]]) {
         for (let q = 1; q >= 0; q--) { P(() => ctx.ellipse(x, y + q * 6, rx - q * 2, 9, rot, Math.PI, 0)); ctx.wash(l.armor); ctx.save(); ctx.clip(); P(() => ctx.ellipse(x - rx * .3, y + q * 7 - 6, rx * .5, 4, rot, 0, Math.PI * 2)); ctx.soft('rgba(220,220,230,.35)', 2); ctx.restore(); P(() => ctx.ellipse(x, y + q * 6, rx - q * 2, 9, rot, Math.PI, 0)); ctx.pencil(.5, .8); }
@@ -1884,8 +1896,8 @@ const ILL = (() => {
     minastirith(p, t) {
       skyW('dusk', 150); sunW(40, 60, 6, 'rgba(255,230,180,.6)');
       rangeW(150, 6, 40, 80, { snow: 1, x0: 200, x1: W + 40 });
-      mountainW(150, 150, 120, 140, { snow: 1 });
-      mist(140, 16, .5);
+      mountainW(200, 158, 250, 128, { fill: '#6e6a64' });
+      mist(150, 10, .35);
       groundW(168, '#b8b48a');
       gondorTiers(160, 168);
       P(() => { ctx.moveTo(-10, 192); ctx.quadraticCurveTo(160, 182, W + 10, 194); ctx.lineTo(W + 10, 197); ctx.quadraticCurveTo(160, 186, -10, 196); ctx.closePath(); }); ctx.wash('#cfc8b4'); pen(.35, .6);
@@ -1897,7 +1909,7 @@ const ILL = (() => {
       const smaug = t >= TA(2770) && t < TA(2941, 11);
       skyW(smaug ? 'dark' : 'dusk', 160);
       if (!smaug) sunW(310, 70, 6);
-      mountainW(180, 162, 175, 145, { fill: smaug ? '#6a5a50' : '#a8a092' });
+      mountainW(180, 162, 175, 145, { lone: 1, fill: smaug ? '#6a5a50' : '#a8a092' });
       mountainW(70, 170, 70, 60, {}); mountainW(300, 172, 80, 58, {});
       mist(160, 12, .5);
       groundW(170, smaug ? '#8a7a60' : '#b4ac80');
@@ -2159,7 +2171,7 @@ const ILL = (() => {
     if (o.dark) { P(() => { ctx.moveTo(160, 184); ctx.lineTo(160, 150); ctx.quadraticCurveTo(180, 130, 200, 150); ctx.lineTo(200, 184); ctx.closePath(); }); ctx.wash('#141010'); glow(180, 170, 24, 'rgba(255,120,40,.5)'); pen(.5, .9); }
     else doorDwarfW(180, 182, o.gw || 26, o.gh || 46, o.light);
     if (o.stair) { for (let k = 0; k < 6; k++) { P(() => ctx.rect(160 - k * 3, 182 + k * 2.4, 40 + k * 6, 2.4)); ctx.wash('#b8b0a0'); pen(.3, .6); } }
-    if (o.lake) { water(186, '#4a5a66'); reflect(186, () => { crag(180, 184, 64, 66, { col: '#a09888' }); }, .25); framing('round', 'l'); framing('round', 'r'); }
+    if (o.lake) { water(186, '#4a5a66'); reflect(186, () => { crag(180, 184, 64, 66, { col: '#a09888' }); }, .25); treeW(122, 186, 15, 'round'); treeW(240, 186, 14, 'round'); }
     else if (o.river) path([[186, 184], [200, 192], [180, H + 4]], 4, 16, '#9fb4b8');
     if (o.frame) framing(o.frame, o.frameSide || 'r');
     glaze(o.glaze || 'rgba(230,220,200,.06)');
@@ -2291,8 +2303,8 @@ const ILL = (() => {
     mithrim() { settle({ sky: 'day', far: 'rock', style: 'elf', roofs: ['#6f86a0', '#e8e4da'], water: 1, waterY: 170, size: 13, rows: 2, keep: 'tower', keepH: 50, troof: '#6f86a0', mid: 'hills', frame: 'reeds', frameSide: 'r' }); },
     nogrod() { mountainGate({ sky: 'dusk', light: true, statues: true, stair: true, river: true }); },
     belegost() { mountainGate({ sky: 'day', light: true, statues: true, stair: true, snow: true, frame: 'pine' }); },
-    brithombar() { haven({ side: 'l', style: 'elf', sky: 'day', ships: 2 }); },
-    eglarest() { haven({ side: 'r', style: 'elf', sky: 'dusk', ships: 3, towers: 2 }); },
+    brithombar() { haven({ layout: 'bay', side: 'l', style: 'elf', sky: 'day', ships: 2 }); },
+    eglarest() { haven({ layout: 'bay', side: 'r', style: 'elf', sky: 'dusk', ships: 3, towers: 2 }); },
     vinyamar() { haven({ side: 'r', style: 'elf', sky: 'day', cliff: true, towers: 2, ships: 1 }); },
     sirionhavens() { haven({ side: 'l', style: 'elf', sky: 'day', ships: 3, towers: 1, glaze: 'rgba(230,240,255,.07)' }); },
     losgar() { haven({ side: 'l', style: 'elf', sky: 'night', ships: 3, burning: true, towers: 0, bare: true, sun: false, glaze: 'rgba(200,90,40,.12)' }); },
@@ -2306,7 +2318,7 @@ const ILL = (() => {
     helevorn() { fort({ style: 'north', water: true, sky: 'dusk', far: 'rock', banner: '#7a2a2a', glaze: 'rgba(120,120,160,.08)' }); },
     arvernien() { landmark({ sky: 'dusk', sea: true, sun: [280, 120], frame: 'reeds', frameSide: 'l', subject: () => { P(() => { ctx.moveTo(-10, 160); ctx.quadraticCurveTo(180, 150, W + 10, 172); ctx.lineTo(W + 10, H + 6); ctx.lineTo(-10, H + 6); ctx.closePath(); }); ctx.wash('#b8a67a'); shadeRect(0, 150, W, H, 'rgba(255,240,210,.25)', 'rgba(90,70,40,.45)'); for (let k = 0; k < 10; k++) { P(() => ctx.ellipse(R() * W, 170 + R() * 30, 20 + R() * 30, 2 + R() * 3, 0, 0, Math.PI * 2)); ctx.soft(R() < .5 ? 'rgba(120,100,60,.4)' : 'rgba(255,246,220,.4)', 2); } P(() => { for (let k = 0; k < 5; k++) { const y = 162 + k * 7; ctx.moveTo(-10, y); ctx.quadraticCurveTo(180, y - 6, W + 10, y + 8); } }); brush('rgba(250,250,240,.5)', .8); P(() => { for (let k = 0; k < 60; k++) { const x = R() * W, y = 178 + R() * 22; ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 1, y - 4, x + (R() - .5) * 4, y - 6 - R() * 6); } }); brush('rgba(120,124,70,.7)', .7); shipW(190, 168, 9, true); P(() => { for (let k = 0; k < 6; k++) { ctx.moveTo(160 + k * 12, 178); ctx.lineTo(166 + k * 12, 150); } }); pen(.4, .8); houseW(80, 176, 22, 13, '#6a7f9a', { wall: '#e8e2d0' }); figureW(240, 184, 4.5); } }); },
     // ----- Eriador -----
-    harlond() { haven({ side: 'r', style: 'elf', sky: 'dusk', ships: 2 }); },
+    harlond() { haven({ layout: 'bay', side: 'r', style: 'elf', sky: 'dusk', ships: 2 }); },
     forlond() { haven({ side: 'l', style: 'elf', sky: 'day', ships: 2, towers: 2 }); },
     elostirion() { landmark({ sky: 'dusk', sun: [300, 118], subject: () => { drawHill(110, 80, 50, 190, '#9eaa72'); drawHill(260, 90, 64, 194, '#a4ae76'); towerW(110, 142, 10, 70, { fill: '#f2efe6', cren: false, roof: '#e8e4da' }); towerW(262, 132, 14, 104, { fill: '#f4f1e8', cren: false, roof: '#e8e4da' }); towerW(320, 150, 8, 50, { fill: '#f2efe6', cren: false, roof: '#e8e4da' }); } }); },
     fornost() { settle({ sky: 'day', far: 'low', hill: true, hh: 50, style: 'north', roofs: ['#5a5048', '#6a5a4a'], walls: 1, keep: 'sq', keepH: 56, troof: '#4a4440', frame: 'rocks', frameSide: 'r' }); },
@@ -2318,7 +2330,7 @@ const ILL = (() => {
     ford(p, t) { riverScene({ sky: 'dusk', far: 'snow', ford: true, rapids: true, banks: 'forest', trees: 'pine', subject: () => { for (let k = 0; k < 6; k++) { const x = 150 + k * 22, y = 168 + (k % 2) * 6; P(() => { ctx.moveTo(x - 10, y + 8); ctx.quadraticCurveTo(x - 6, y - 10, x + 6, y - 12); ctx.quadraticCurveTo(x + 12, y - 8, x + 8, y - 4); ctx.quadraticCurveTo(x + 4, y, x + 8, y + 8); ctx.closePath(); }); ctx.soft('rgba(255,255,255,.9)', 1.2); pen(.25, .4); } for (let k = 0; k < 5; k++) figureW(120 + k * 10, 150, 3.6, '#1c1a1c'); } }); },
     trolls() { woods({ trees: 'round', subject: () => { troll(110, 188, 13, .5); troll(190, 190, 15, -.2); troll(270, 188, 12, .7); } }); },
     ostinedhil() { settle({ sky: 'dusk', far: 'snow', hill: true, hh: 40, style: 'elf', roofs: ['#6f86a0', '#8a9ab0'], walls: 1, keep: 'tower', keepH: 74, troof: '#6f86a0', frame: 'round', size: 13 }); },
-    londdaer() { haven({ side: 'r', style: 'numenor', sky: 'day', ships: 3, towers: 2, white: false }); },
+    londdaer() { haven({ layout: 'bay', side: 'r', style: 'numenor', sky: 'day', ships: 3, towers: 2, white: false }); },
     sarn() { riverScene({ sky: 'day', ford: true, rapids: true, ground: '#a8b078' }); },
     bywater() { shire({ water: true, houses: [[90, 178, 22], [130, 182, 26], [250, 180, 30, '#6a5a3a'], [300, 184, 20]], smials: [], subject: () => { treeW(200, 176, 12, 'round'); } }); },
     micheldelving() { shire({ hill: true, hh: 54, smials: [[110, 6], [160, 7], [210, 6], [250, 5]], houses: [[300, 186, 24]] }); },
@@ -2438,7 +2450,7 @@ const ILL = (() => {
     durthang() { fort({ style: 'dark', sky: 'dark', far: 'dark', dark: true, troof: '#2a2422' }); },
     isenmouthe() { darkLand({ subject: () => { crag(40, 196, 80, 110, { col: '#2e2826' }); crag(320, 196, 80, 110, { col: '#2e2826' }); wallPath([[100, 176], [260, 176]], 26, STONE.dark); for (const x of [120, 180, 240]) towerSq(x, 178, 14, 52, { stone: STONE.dark }); for (let k = 0; k < 8; k++) glow(110 + R() * 140, 150 + R() * 20, 3, 'rgba(255,130,50,.7)'); } }); },
     mountdoom() { skyW('dark', 160); glow(180, 40, 160, 'rgba(255,90,30,.3)'); rangeW(165, 8, 20, 50, { dark: 1, fill: '#3a2e2a' }); const px = mountainW(180, 175, 150, 140, { dark: 1, fill: '#3a302c' }); glow(px, 40, 40, 'rgba(255,120,30,.8)'); smokeW(px, 30, 50, 'rgba(30,22,20,.5)'); for (const [dx, len] of [[-10, 110], [14, 90], [-30, 70]]) { P(() => { ctx.moveTo(px + dx * .3, 42); ctx.bezierCurveTo(px + dx, 80, px + dx * 2, 110, px + dx * 3, 42 + len); }); brush('rgba(255,110,30,.85)', 2.4); glow(px + dx * 2, 42 + len * .7, 12, 'rgba(255,110,30,.45)'); } groundW(176, '#3a302a'); framing('darkrocks', 'l'); glaze('rgba(150,50,20,.12)'); },
-    umbar() { haven({ side: 'l', style: 'numenor', sky: 'dusk', ships: 3, white: false, sail: '#2a2224', towers: 2, roofs: ['#8a4a3a', '#6a5a4a'], glaze: 'rgba(200,140,100,.1)' }); },
+    umbar() { haven({ layout: 'bay', side: 'l', style: 'numenor', sky: 'dusk', ships: 3, white: false, sail: '#2a2224', towers: 2, roofs: ['#8a4a3a', '#6a5a4a'], glaze: 'rgba(200,140,100,.1)' }); },
     // ----- La Comarca -----
     gamoburgo() { shire({ water: true, houses: [[80, 180, 24], [140, 182, 20]], hill: true, hx: 240, hw: 90, hh: 40, smials: [[220, 6], [260, 6]] }); },
     greatsmials() { shire({ hill: true, hh: 60, hw: 150, smials: [[100, 6], [140, 7], [180, 8], [220, 7], [260, 6]] }); },
@@ -2485,10 +2497,10 @@ const ILL = (() => {
     midgewater() { marsh({ far: true }); },
     nimrodel() { woods({ trees: 'mallorn', subject: () => { crag(200, 170, 50, 40, { col: '#a8a090', moss: 1 }); waterfallW(194, 206, 130, 172); water(172, '#a8c0c0', 186); } }); },
     deadmarshes() { marsh({ lights: true, dead: true, sky: 'dusk', ground: '#6a6a50', waterCol: '#7a8478', glaze: 'rgba(120,130,110,.12)' }); },
-    romenna() { haven({ side: 'r', style: 'numenor', sky: 'dusk', ships: 3, towers: 2, sun: [80, 110] }); },
+    romenna() { haven({ layout: 'bay', side: 'r', style: 'numenor', sky: 'dusk', ships: 3, towers: 2, sun: [80, 110] }); },
     emerie() { landmark({ sky: 'day', far: 'low', frame: 'round', frameSide: 'r', subject: () => { houseW(120, 166, 26, 14, '#3f5a7a', { wall: '#e8e4da' }); for (let k = 0; k < 18; k++) sheep(60 + R() * 240, 176 + R() * 20); } }); },
     andunie() { haven({ side: 'l', style: 'numenor', sky: 'dusk', ships: 2, towers: 2, cliff: true }); },
-    eldalonde() { haven({ side: 'r', style: 'numenor', sky: 'day', ships: 2, towers: 1, glaze: 'rgba(200,240,200,.08)' }); },
+    eldalonde() { haven({ layout: 'bay', side: 'r', style: 'numenor', sky: 'day', ships: 2, towers: 1, glaze: 'rgba(200,240,200,.08)' }); },
     nindamos() { haven({ side: 'l', style: 'numenor', sky: 'day', ships: 3, towers: 0, white: false, roofs: ['#6a5a50', '#8a6a4a'] }); },
   });
   {
@@ -2500,7 +2512,7 @@ const ILL = (() => {
   genericPlace = function (p, t, st) {
     const c = placeCtx(p, t), k = p.k;
     if (c.mordor || k === 'dark') return darkLand({ subject: () => darkTowerW(180, 170, 5, false) });
-    if (k === 'haven') return haven({ side: R() < .5 ? 'l' : 'r', style: 'north', sky: 'day' });
+    if (k === 'haven') return haven({ layout: R() < .5 ? 'bay' : 'quay', side: R() < .5 ? 'l' : 'r', style: 'north', sky: 'day' });
     if (k === 'city') return settle({ sky: 'day', far: c.mtn ? (c.snow ? 'snow' : 'rock') : 'low', hill: true, walls: 1, keep: 'sq', style: 'north', roofs: ['#6a5a4a', '#8a5a3a'], frame: 'round' });
     if (k === 'village') return c.shire ? shire({ houses: [[120, 182, 22], [200, 184, 26], [270, 182, 20]] }) : settle({ sky: 'day', style: 'bree', rows: 2, size: 13, frame: 'round' });
     if (k === 'fort') return fort({ style: 'north', far: c.mtn ? 'snow' : null });
@@ -2644,7 +2656,7 @@ const ILL = (() => {
     const pal = mal ? FOL.mallorn : dark ? ['#3a4630', '#1e2618', '#4e5a3a'] : FOL.round;
     for (let L = 0; L < 5; L++) {
       const f = L / 4, n = [16, 11, 7, 4, 2][L], col = mixC(fog, barkBase, .2 + f * .8), wMul = 1.6 + f * f * 11;
-      if (!dead) { const cl = []; for (let i = 0; i < 7 + L * 2; i++) cl.push([R() * W, -8 + R() * (16 + (4 - L) * 7), 10 + R() * 10 + f * 8]); foliage(cl, pal.map((c) => mixC(c, fog, (1 - f) * .7)), f > .6 ? 6 : 2); }
+      if (!dead) { const cl = []; for (let i = 0; i < (mal ? 11 + L * 3 : 7 + L * 2); i++) cl.push([R() * W, -8 + R() * (mal ? 40 + (4 - L) * 8 : 16 + (4 - L) * 7), 10 + R() * 10 + f * 8]); foliage(cl, pal.map((c) => mixC(c, fog, (1 - f) * .7)), f > .6 ? 6 : 2); }
       PA = .25 + f * .75;
       for (let i = 0; i < n; i++) {
         let x = R() * W; if (L >= 3) x = R() < .5 ? R() * 80 : W - R() * 80;
@@ -2668,6 +2680,10 @@ const ILL = (() => {
     // helechos, raíces y hojarasca
     for (let i = 0; i < 16; i++) { const x = R() * W, y = 180 + R() * 20; fern(x, y, 6 + R() * 8, dark ? 'rgba(60,76,48,.8)' : mal ? 'rgba(150,140,60,.8)' : ['rgba(70,96,46,.85)', 'rgba(110,130,64,.8)'][i % 2]); }
     for (let i = 0; i < 60; i++) { P(() => ctx.ellipse(R() * W, 170 + R() * 32, 1 + R(), .6, R() * 3, 0, Math.PI * 2)); ctx.wash(dark ? 'rgba(70,64,44,.7)' : mal ? 'rgba(220,180,80,.8)' : 'rgba(150,120,60,.7)'); }
+    if (mal) {
+      for (let i = 0; i < 70; i++) { const x = R() * W, y = R() * 180, r = .9 + R() * 1.2; P(() => ctx.ellipse(x, y, r, r * .45, R() * 3, 0, Math.PI * 2)); ctx.wash(['#e2b84a', '#c9962e', '#f0d478'][i % 3]); }
+      for (let i = 0; i < 40; i++) { const x = R() * W, y = 176 + R() * 24; P(() => { for (let a = 0; a < 5; a++) { const an = a / 5 * Math.PI * 2; ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(an) * 1.6, y + Math.sin(an) * 1.2); } }); brush(i % 3 ? '#f2cc40' : '#f8f6ee', .8); }
+    }
     // telarañas del Bosque Negro
     if (dark || dead) for (let w = 0; w < 4; w++) { const cx = 40 + R() * 280, cy = 50 + R() * 80, r = 16 + R() * 20; P(() => { for (let a = 0; a < 10; a++) { const an = a / 10 * Math.PI * 2; ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(an) * r, cy + Math.sin(an) * r); } for (let q = 1; q < 5; q++) { ctx.moveTo(cx + r * q / 5, cy); ctx.arc(cx, cy, r * q / 5, 0, Math.PI * 2); } }); brush('rgba(220,224,226,.28)', .45); }
     if (o.subject) o.subject();
@@ -2783,6 +2799,99 @@ const ILL = (() => {
     for (let k = 0; k < 4; k++) { P(() => ctx.ellipse(R() * W, 156 + R() * 40, 70 + R() * 80, 5 + R() * 5, 0, 0, Math.PI * 2)); ctx.soft('rgba(240,240,236,.3)', 6); }
     glaze('rgba(200,190,210,.1)');
   };
+  // ---------- lugar emblemático de cada personaje (fondo del retrato) ----------
+  const HOME = { thingol: 'menegroth', melian: 'menegroth', cirdan: 'mithlond', feanor: 'losgar', maedhros: 'himring', fingolfin: 'mithrim', fingon: 'baradeithel', turgon: 'gondolin', galadriel: 'carasgaladhon', finrod: 'nargothrond', beren: 'tolsirion', luthien: 'menegroth', hurin: 'haudh', turin: 'amonrudh', tuor: 'vinyamar', idril: 'gondolin', earendil: 'sirionhavens', elwing: 'sirionhavens', glorfindel: 'ford', elrond: 'imladris', elros: 'armenelos', gilgalad: 'forlond', celebrimbor: 'moriagate', arpharazon: 'armenelos', elendil: 'andunie', isildur: 'osgiliath', anarion: 'osgiliath', celeborn: 'carasgaladhon', veantur: 'romenna', aldarion: 'londdaer', erendis: 'emerie', narvi: 'moriagate', oropher: 'elvenking', amdir: 'cerinamroth', tarpalantir: 'meneltarmaS', miriel: 'armenelos', amandil: 'romenna', bilbo: 'bagend', gandalf: 'hobbiton', thorin: 'erebor', balin: 'moria', dain: 'ironhills', thranduil: 'elvenking', bard: 'esgaroth', radagast: 'rhosgobel', saruman: 'orthanc', frodo: 'bagend', sam: 'hobbiton', merry: 'brandyhall', pippin: 'tuckborough', aragorn: 'argonath', arwen: 'imladris', boromir: 'amonhen', legolas: 'elvenking', gimli: 'aglarond', faramir: 'hennethannun', denethor: 'minastirith', theoden: 'edoras', eowyn: 'edoras', eomer: 'hornburg', grima: 'orthanc', bombadil: 'bombadil', ecthelion: 'gondolin', maeglin: 'gondolin', maglor: 'losgar', morwen: 'haudh', nienor: 'ephelbrandir', beleg: 'amonrudh', fili: 'esgaroth', kili: 'erebor', gloin: 'erebor', thror: 'erebor', thrain: 'dolguldur', haldir: 'cerinamroth', elladan: 'imladris', beregond: 'minastirith', imrahil: 'dolamroth', butterbur: 'bree', maggot: 'maggot', rosie: 'greendragon', goldberry: 'bombadil', eorl: 'edoras' };
+  function homeOf(c) {
+    if (HOME[c.id] && SPECIAL[HOME[c.id]]) return HOME[c.id];
+    if (!c.route) return null; const n = {}; for (const [, id] of c.route) if (SPECIAL[id]) n[id] = (n[id] || 0) + 1;
+    let best = null; for (const id in n) if (!best || n[id] > n[best]) best = id; return best;
+  }
+  // ================= puertos: bahía vista desde lo alto =================
+  function gulls(n, y0, y1) { P(() => { for (let i = 0; i < n; i++) { const bx = 20 + R() * 320, by = y0 + R() * (y1 - y0), s = 1.5 + R() * 2.5; ctx.moveTo(bx - s, by - s * .4); ctx.quadraticCurveTo(bx - s * .4, by - s * .8, bx, by); ctx.quadraticCurveTo(bx + s * .4, by - s * .8, bx + s, by - s * .4); } }); pen(.35, .7); }
+  function bayHaven(o) {
+    const st = STONE[o.style || 'elf'], hz = 88 + R() * 10, kind = o.sky || 'day', white = o.white !== false, m = (R() - .5) * 50, J = () => (R() - .5) * 16;
+    ctx.save(); if (o.side === 'r') { ctx.translate(W, 0); ctx.scale(-1, 1); }
+    skyW(kind, hz); const sx = o.sun ? o.sun[0] : 200 + R() * 80; if (o.sun !== false) sunW(sx, hz - 10, 7, 'rgba(255,228,170,.6)');
+    rangeW(hz + 1, 4, 6, 16, { x0: -30, x1: 120 }); rangeW(hz + 1, 3, 5, 12, { x0: 250, x1: W + 30 });
+    water(hz + 1, o.waterCol || '#9db4ba');
+    // estela de sol
+    P(() => { ctx.moveTo(sx - 30, hz + 2); ctx.lineTo(sx + 30, hz + 2); ctx.lineTo(sx + 12, 180); ctx.lineTo(sx - 12, 180); ctx.closePath(); }); ctx.soft('rgba(255,246,214,.3)', 5);
+    P(() => { for (let i = 0; i < 40; i++) { const y = hz + 4 + Math.pow(R(), 1.5) * 80, x = sx + (R() - .5) * (20 + (y - hz) * .6); ctx.moveTo(x, y); ctx.lineTo(x + 3 + R() * 6, y); } }); brush('rgba(255,255,240,.8)', .7);
+    // brazos de tierra que abrazan la bahía
+    const armL = [[-6, 104 + J()], [60, 108 + J()], [118 + m + J(), 116], [150 + m, 124], [138 + m, 138], [104 + m + J(), 154], [74 + J(), 176], [56, H + 6], [-6, H + 6]];
+    const armR = [[W + 6, 100 + J()], [310, 104 + J()], [262 + m + J(), 112], [224 + m, 122], [236 + m, 136], [274 + m + J(), 152], [300 + J(), 176], [316, H + 6], [W + 6, H + 6]];
+    const tone = VALE[o.tone || 'green'];
+    for (const arm of [armL, armR]) {
+      const sh = () => { smooth(arm); ctx.closePath(); };
+      P(sh); ctx.wash(tone.mid); slopeTex(sh, arm === armL ? -6 : 220, 100, arm === armL ? 160 : W + 6, H, { tufts: 18, rocks: 2 });
+      // orilla rocosa
+      P(() => smooth(arm.slice(2, 7))); brush('rgba(150,140,120,.8)', 3); pen(.5, .8);
+    }
+    // espigones con faros en la bocana
+    for (const [x0, x1, y] of [[120 + m, 160 + m, 122], [262 + m, 214 + m, 120]]) { P(() => { ctx.moveTo(x0, y); ctx.lineTo(x1, y - 1); ctx.lineTo(x1, y + 2.5); ctx.lineTo(x0, y + 3.5); ctx.closePath(); }); ctx.wash(st[0]); pen(.35, .8); }
+    towerW(161 + m, 121, 6, 30, { fill: st[0], roof: o.troof ?? st[1] }); glow(161 + m, 92, 8, 'rgba(255,230,160,.7)');
+    towerW(213 + m, 119, 5, 22, { fill: st[0], roof: o.troof ?? st[1] });
+    // la ciudad en las laderas
+    const rows = (x0, x1, yf, n, s) => cluster((x0 + x1) / 2, Math.abs(x1 - x0), n, { stone: st, roofs: o.roofs || [st[1]], gy: yf, size: s, rowH: 7, timber: o.timber, lit: 1, trees: .25 });
+    rows(0, 120, (x) => 116 + (120 - x) * .05 + 6, 2, 11);
+    rows(240, W, (x) => 114 + (x - 240) * .04 + 6, 2, 11);
+    rows(0, 70, (x) => 168 + x * .1, 2, 17);
+    rows(290, W, (x) => 168 + (W - x) * .1, 2, 17);
+    if ((o.towers ?? 1) > 0) towerW(40, 150, 11, o.towerH || 70, { fill: st[0], roof: o.troof ?? st[1] });
+    if ((o.towers ?? 1) > 1) towerW(326, 146, 10, 54, { fill: st[0], roof: o.troof ?? st[1] });
+    // barcos fondeados, más grandes cuanto más cerca
+    const n = o.ships ?? 3;
+    for (let i = 0; i < n + 2; i++) { const t = (i + R() * .5) / (n + 2), y = 126 + t * 44, x = 186 + m + (R() - .5) * (40 + t * 100), s = 2.5 + t * 6; reflect(y + s * .3, () => shipW(x, y, s, white, o.sail), .3); shipW(x, y, s, white, o.sail); }
+    for (let i = 0; i < 4; i++) { const x = 120 + R() * 120, y = 150 + R() * 30; P(() => ctx.ellipse(x, y, 4, 1.2, 0, 0, Math.PI * 2)); ctx.wash('#6a5038'); pen(.25, .6); }
+    // muelle cercano
+    const qy = 180; P(() => { ctx.moveTo(-6, qy); ctx.lineTo(W + 6, qy - 4); ctx.lineTo(W + 6, H + 6); ctx.lineTo(-6, H + 6); ctx.closePath(); }); ctx.wash('#b4a88e'); ctx.save(); P(() => ctx.rect(0, qy - 6, W, 30)); ctx.clip(); stoneBlocks(-6, qy - 4, W + 6, H + 6, 3.5, .35); shadeRect(0, qy - 4, W, H, 'rgba(255,246,225,.2)', 'rgba(40,36,30,.35)'); ctx.restore();
+    P(() => { ctx.moveTo(-6, qy); ctx.lineTo(W + 6, qy - 4); }); pen(.55, .9);
+    for (let i = 0; i < 6; i++) { const x = 30 + i * 58 + R() * 10, y = qy - i * .67 - 1; P(() => ctx.rect(x - 1.6, y - 4, 3.2, 4)); ctx.wash('#5a4a3a'); pen(.3, .8); }
+    for (let i = 0; i < 3; i++) { const x = 100 + R() * 160; P(() => ctx.rect(x, qy + 2, 7, 5)); ctx.wash(['#8a6a48', '#7a5a3a'][i % 2]); pen(.3, .7); }
+    gulls(8, 30, 110);
+    ctx.restore();
+    glaze(o.glaze || 'rgba(255,225,180,.06)');
+  }
+  {
+    const h0 = haven;
+    haven = function (o) { if (o.layout === 'bay') return bayHaven(o); h0(o); gulls(6, 30, 100); };
+  }
+  // ================= macizos: varias cumbres, caras en sombra, nieve en canales =================
+  function massif(x, base, w, h, o = {}) {
+    const dark = o.dark, top = base - h, pk = [[x + (R() - .5) * w * .15, top]];
+    if (o.lone) { pk.push([x - w * (.55 + R() * .1), base - h * (.38 + R() * .1)]); pk.push([x + w * (.5 + R() * .1), base - h * (.42 + R() * .1)]); }
+    else { pk.push([x - w * (.42 + R() * .1), base - h * (.5 + R() * .18)]); pk.push([x + w * (.4 + R() * .12), base - h * (.55 + R() * .18)]); }
+    if (!o.lone && R() < .7) pk.push([x - w * (.76 + R() * .08), base - h * (.26 + R() * .1)]);
+    if (!o.lone && R() < .7) pk.push([x + w * (.78 + R() * .06), base - h * (.24 + R() * .1)]);
+    pk.sort((a, b) => a[0] - b[0]);
+    const cps = [[x - w * 1.05, base]], sad = [];
+    for (let i = 0; i < pk.length; i++) { const [px, py] = pk[i]; if (i > 0) { const [qx, qy] = pk[i - 1], my = Math.max(py, qy); const s = [(px + qx) / 2 + (R() - .5) * 8, my + (base - my) * (.08 + R() * .14)]; const hi = py < qy; cps.push([lerp(qx, s[0], .55), lerp(qy, s[1], hi ? .45 : .75)]); cps.push(s); cps.push([lerp(s[0], px, .45), lerp(s[1], py, hi ? .55 : .3)]); sad.push(s[0]); } cps.push([px, py]); }
+    cps.push([x + w * 1.05, base]); sad.push(x + w * 1.05);
+    let sil = []; for (let i = 0; i < cps.length - 1; i++) { const f = fracLine(cps[i][0], cps[i][1], cps[i + 1][0], cps[i + 1][1], .22, 4); sil = sil.concat(i ? f.slice(1) : f); }
+    const body = () => { poly(sil); ctx.closePath(); };
+    const rock = o.fill || (dark ? '#4a403a' : '#a39d92');
+    P(body); ctx.wash(rock); ctx.save(); P(body); ctx.clip();
+    for (let k = 0; k < 10; k++) { P(() => ctx.ellipse(x + (R() - .5) * w * 2, top + R() * h, 10 + R() * 30, 4 + R() * 12, (R() - .5), 0, Math.PI * 2)); ctx.globalAlpha = .35; ctx.soft(dark ? 'rgba(90,60,50,.5)' : ['rgba(140,120,100,.5)', 'rgba(110,116,130,.5)', 'rgba(200,190,170,.5)'][k % 3], 4); ctx.globalAlpha = 1; }
+    // estratos
+    P(() => { for (let k = 0; k < h / 5; k++) { const yy = top + R() * h, xx = x + (R() - .5) * w * 1.8; ctx.moveTo(xx, yy); ctx.lineTo(xx + 6 + R() * 16, yy + 2 + R() * 4); } }); pen(.3, .4);
+    // nieve con lenguas que bajan por los canales
+    if (o.snow) for (const [px, py] of pk) { const sp = base - py; if (sp < h * .35) continue; const sl = py + sp * (.3 + R() * .12); P(() => { ctx.moveTo(px - sp, py - 6); ctx.lineTo(px + sp, py - 6); for (let k = 0; k <= 14; k++) { const t = 1 - k / 14, xx = px - sp + t * 2 * sp; ctx.lineTo(xx, sl + (k % 2 ? sp * (.05 + R() * .2) : -R() * sp * .06)); } ctx.closePath(); }); ctx.wash('#f3f2ec'); }
+    // caras en sombra a la derecha de cada arista
+    for (let i = 0; i < pk.length; i++) {
+      const [px, py] = pk[i], sp = base - py, rx = sad[i];
+      const ridge = [[px, py]]; let cx = px, cy = py; while (cy < base) { cy += 6 + R() * 6; cx += (R() - .35) * 4 - .8; ridge.push([cx, cy]); }
+      P(() => { poly(ridge); ctx.lineTo(rx + 4, base + 4); ctx.lineTo(rx + 4, py); ctx.closePath(); }); ctx.wash(dark ? 'rgba(10,8,8,.42)' : 'rgba(46,52,74,.34)');
+      P(() => { poly(ridge); ctx.lineTo(cx - sp * .5, base); ctx.lineTo(px - sp * .3, py + sp * .3); ctx.closePath(); }); ctx.soft(dark ? 'rgba(255,140,80,.1)' : 'rgba(255,246,224,.22)', 3);
+      PA = .8; pline(ridge.slice(0, Math.ceil(ridge.length * .7)), .45, .7, .2); PA = 1;
+    }
+    // canales y torrenteras
+    P(() => { for (let k = 0; k < w / 3; k++) { const t = R(), idx = Math.floor(t * (sil.length - 1)), [sx, sy] = sil[idx]; if (sy > base - 8) continue; const l = 8 + R() * (base - sy) * .5; ctx.moveTo(sx, sy + 2); ctx.bezierCurveTo(sx + (R() - .5) * 4, sy + l * .4, sx + (R() - .5) * 6, sy + l * .7, sx + (R() - .5) * 8, sy + l); } }); brush(dark ? 'rgba(10,8,8,.35)' : 'rgba(50,52,62,.28)', 1.1); pen(.25, .35);
+    // bruma en la base
+    shadeRect(x - w * 1.1, base - h * .35, x + w * 1.1, base, 'rgba(236,236,230,0)', 'rgba(236,236,230,.5)');
+    ctx.restore(); pline(sil, .6, .9, .05);
+    return pk.reduce((a, b) => b[1] < a[1] ? b : a)[0];
+  }
+  { const m0 = mountainW; mountainW = function (x, base, w, h, opts = {}) { return h >= 95 && !opts.plain ? massif(x, base, w, h, opts) : m0(x, base, w, h, opts); }; }
   // ---------- pintar con el proceso de acuarela (retratos y lugares) ----------
   const CACHE = new Map();
   function paint(canvas, key, sd, draw) {
@@ -2817,11 +2926,16 @@ const ILL = (() => {
         else if (CREATURES.has(c.id) || CREATURE_X[c.id]) creature(c.id, c);
         else {
           const l = lookFor(c), kind = l.bg || (c.raza === 'mal' ? 'dark' : l.hobbit ? 'shire' : l.dwarf ? 'dusk' : 'day');
-          bg2(kind, 1);
-          if (l.glow) glow(150, 74, 110, 'rgba(255,252,236,.85)');
+          const home = l.twin ? null : homeOf(c);
+          let fx = 150;
+          if (home) {
+            try { PA = .5; const pl = (typeof PLACES !== 'undefined' && PLACES.find((q) => q.id === home)) || { id: home }; SPECIAL[home](pl, 7040); PA = 1; fx = 118; P(() => ctx.rect(0, 0, W, H)); ctx.wash('rgba(244,238,224,.26)'); glow(fx, 110, 150, 'rgba(246,240,228,.5)'); }
+            catch (e) { PA = 1; bg2(kind, 1); fx = 150; }
+          } else bg2(kind, 1);
+          if (l.glow) glow(fx, 74, 110, 'rgba(255,252,236,.85)');
           const S = l.twin ? 1.3 : 1.72, ty = l.twin ? 82 : l.hobbit || l.dwarf ? 84 : 80;
           const fig = (ll, fx) => figAt(ll, fx, S, ty);
-          if (l.twin) { fig(Object.assign({}, l, { item: null }), 112); fig(l, 236); } else fig(l, 150);
+          if (l.twin) { fig(Object.assign({}, l, { item: null }), 112); fig(l, 236); } else fig(l, fx);
         }
       });
     },
