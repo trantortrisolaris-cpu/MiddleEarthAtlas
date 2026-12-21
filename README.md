@@ -2,8 +2,9 @@
 
 Mapa interactivo de la Tierra Media al estilo de los mapas de Tolkien, con una línea temporal que recorre desde el Despertar de los Elfos hasta el final de la Tercera Edad.
 
-- **167 acontecimientos** de los Días Antiguos y de la Primera, Segunda y Tercera Edad.
-- **73 personajes** de *El Silmarillion*, *El Hobbit*, *El Señor de los Anillos* y los *Cuentos Inconclusos*, que se desplazan por el mapa siguiendo sus viajes.
+- **184 acontecimientos** de los Días Antiguos y de la Primera, Segunda y Tercera Edad.
+- **116 personajes** de *El Silmarillion*, *El Hobbit*, *El Señor de los Anillos* y los *Cuentos Inconclusos*, que se desplazan por el mapa siguiendo sus viajes, incluidos el Anillo Único, los Anillos de Poder y los Silmarils.
+- **165 lugares**, y cada personaje y cada lugar tiene una ilustración a plumilla en su ficha.
 - Mapa por teselas con zoom profundo: cuanto más te acercas, más detalle aparece (afluentes, campos, aldeas, murallas…).
 
 ## Estructura
