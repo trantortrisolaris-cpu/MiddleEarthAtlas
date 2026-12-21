@@ -253,3 +253,13 @@ dialog#about .close { position: absolute; top: 8px; right: 12px; background: non
 .tok-obj { background: #f6ecd0; padding: 1px; }
 .tok-obj.gem { background: #1f3552; }
 .tok-obj svg { width: 100%; height: 100%; display: block; }
+
+/* retratos a plumilla: medallones y lámina ampliada */
+.tok-cara { background: #e6d6ae url(../img/caras.webp) no-repeat; border: 2px solid; box-shadow: 0 0 0 1px #2a1f14; box-sizing: border-box; }
+.d-title .tok-cara, #char-list .tok-cara { width: 40px; height: 40px; flex: none; }
+.d-illus.lista { cursor: zoom-in; animation: aparece .35s ease-out; }
+@keyframes aparece { from { opacity: .2; } to { opacity: 1; } }
+.lamina { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 3vmin; background: rgba(30,18,6,.78); cursor: zoom-out; animation: aparece .2s ease-out; }
+.lamina figure { margin: 0; padding: 14px 14px 10px; background: #f3e8c8; box-shadow: 0 10px 50px rgba(0,0,0,.6); max-width: 1108px; }
+.lamina img { display: block; width: 100%; height: auto; max-height: 82vh; object-fit: contain; }
+.lamina figcaption { margin-top: 8px; text-align: center; font: 22px FellSC, serif; color: #2a1f14; }

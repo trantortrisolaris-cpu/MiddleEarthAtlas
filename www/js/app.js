@@ -124,8 +124,8 @@ RIVERS.forEach((r, i) => {
     r.parts.push({ path: p, bb: bbox(pts), f: .45 + .55 * (k + 1) / parts });
   }
 });
-FORESTS.forEach((f, i) => { f.g = mk(f.pts, true, .1, 4, 1800 + i, true); });
-MARSHES.forEach((m, i) => { m.id = 'marsh' + i; m.g = mk(m.pts, true, .12, 3, 2100 + i, true); });
+FORESTS.forEach((f, i) => { f.g = mk(f.pts, true, .21, 5, 1800 + i, true); });
+MARSHES.forEach((m, i) => { m.id = 'marsh' + i; m.g = mk(m.pts, true, .24, 4, 2100 + i, true); });
 ROADS.forEach((r, i) => { r.g = mk(r.pts, false, .05, 3, 2300 + i, true); });
 BORDERS.forEach((b, i) => { b.g = mk(b.pts, !!b.closed, .04, 3, 2400 + i, true); });
 WASTES.forEach((w, i) => { w.g = mk(w.pts, true, .1, 4, 2600 + i, true); });
@@ -316,6 +316,7 @@ function marshGlyphs(m, li) {
 
 // ================= estado temporal =================
 let TNOW = -1600;
+const SEL = { ok: false, lv: [] };
 const LAYERS = { chars: true, events: true, roads: true, borders: true, minor: true };
 const placeState = (p, t) => { const a = A(p), b = B(p), z = p.z === undefined ? b : p.z; return t >= a && t < b ? 1 : (t >= b && t < z ? 2 : 0); };
 function placeName(p, t) {
@@ -337,7 +338,8 @@ function signature(t) {
   if (LAYERS.roads) ROADS.forEach(add); else s += 'r';
   if (LAYERS.borders) BORDERS.forEach(add); else s += 'b';
   s += '|';
-  PLACES.forEach((p) => { if (TOWN_K.has(p.k) || TOWN_SPECIAL.has(p.id)) s += placeState(p, t); });
+  PLACES.forEach((p) => { if (SEL.ok || TOWN_K.has(p.k) || TOWN_SPECIAL.has(p.id)) s += placeState(p, t); });
+  if (SEL.ok) s += 'S' + ageOf(t) + [SA(2250), TA(1), TA(1601), TA(2475), TA(2510)].filter((q) => t >= q).length;
   s += isengardState(t) + (t >= TA(2002) ? 'm' : '') + (t >= TA(2954) ? 'r' : '');
   return s;
 }
@@ -493,7 +495,7 @@ const LX = -.6, LY = -.65, LZ = .47, LN = Math.hypot(LX, LY, LZ), HS = 22;
 // aguada de una tesela: pergamino teñido, relieve en sepia y mar lavado.
 // El color base y las llanuras se calculan a media resolución; la montaña y el sombreado, píxel a píxel.
 function paintRelief(F, x0, y0, tu, N, lands, sz) {
-  const pw = tu / N, W = N + 2, { at, S } = fieldAt(F), TR = terrain(F, pw, .3 + .7 * smooth(.9, 2.3, sz), peaksNear(F, { x0, y0, x1: x0 + tu, y1: y0 + tu }));
+  const pw = tu / N, W = N + 2, { at, S } = fieldAt(F), TR = terrain(F, pw, SEL.ok ? .24 - .19 * smooth(1.6, 5, sz) : .3 + .7 * smooth(.9, 2.3, sz), peaksNear(F, { x0, y0, x1: x0 + tu, y1: y0 + tu }));
   const [, n1, n2, n3, n4] = NZ, st = Math.min(tu / 6, 3), LND = new Uint8Array(W * W);
   // ¿toda tierra, toda mar o costa? solo la costa necesita la máscara nítida
   let lo = 1, hi = 0; for (let y = y0 - pw; y <= y0 + tu + pw + st; y += st) for (let x = x0 - pw; x <= x0 + tu + pw + st; x += st) { at(x, y); const v = S(F.C1); if (v < lo) lo = v; if (v > hi) hi = v; }
@@ -805,10 +807,11 @@ function renderTile(L, i, j) {
   // ---- campos y setos
   if (sz >= 2.8) for (const f of FIELDS) if (liveAt(f, t) && hit(f.g.bb, tb, 4)) drawFields(ctx, f, u, tb);
   // ---- hierba en las llanuras
-  if (RL.c && sz >= 1.4) drawHachures(ctx, RL.F, tb, u, sz, lands);
+  if (RL.c && !SEL.ok && sz >= 1.4) drawHachures(ctx, RL.F, tb, u, sz, lands);
   if (hit({ x0: 70, y0: 1250, x1: 230, y1: 1420 }, tb)) drawCompass(ctx, u);
-  drawSeaArt(ctx, tb, u, lands);
-  if (sz >= 1.3) drawGrass(ctx, L, sz, u, tb, lands, t, RL.F);
+  const SO = SEL.ok && RL.c;
+  if (SO) { if (hit({ x0: 350, y0: 1320, x1: 790, y1: 1475 }, tb)) cartela(ctx, u, t); } else drawSeaArt(ctx, tb, u, lands);
+  if (!SO && sz >= 1.3) drawGrass(ctx, L, sz, u, tb, lands, t, RL.F);
   // ---- tinte de bosques
   if (!RL.c) for (const f of FORESTS) if (liveAt(f, t) && hit(f.g.bb, tb, m)) {
     ctx.fillStyle = f.golden ? 'rgba(214,170,50,.2)' : f.light ? 'rgba(110,130,50,.08)' : 'rgba(96,112,44,.13)'; ctx.fill(f.g.path);
@@ -857,7 +860,7 @@ function renderTile(L, i, j) {
   ctx.strokeStyle = '#8fa39a'; for (const [p, w] of rv) if (w > 2.1) { ctx.lineWidth = (w - .7) * u; ctx.stroke(p); }
   // ---- colinas
   const hl = treeLevel(sz);
-  for (const h of HILLS) if (liveAt(h, t) && hit(h.bb, tb)) for (const g of hillGlyphs(h, hl)) {
+  if (!SO) for (const h of HILLS) if (liveAt(h, t) && hit(h.bb, tb)) for (const g of hillGlyphs(h, hl)) {
     if (g.x + g.w < tb.x0 || g.x - g.w > tb.x1 || g.y < tb.y0 || g.y - g.h > tb.y1 || !isLand(g.x, g.y, lands)) continue;
     drawHill(ctx, g, u, sz);
   }
@@ -876,7 +879,8 @@ function renderTile(L, i, j) {
   // ---- puentes y muros
   if (LAYERS.roads && sz >= 2.4) for (const br of BRIDGES) if (liveAt(br, t) && br.x > tb.x0 - 8 && br.x < tb.x1 + 8 && br.y > tb.y0 - 8 && br.y < tb.y1 + 8) drawBridge(ctx, br, u, rk);
   if (sz >= 1.4 && t >= TA(2954) && hit(RAMMAS.bb, tb, 4)) drawRammas(ctx, u, sz);
-  // ---- bosques
+  // ---- bosques, montes, hitos y vida: sellos grabados, de atrás hacia delante
+  if (SO) sellosTesela(ctx, L, sz, u, tb, t, lands, RL.F); else {
   const tl = treeLevel(sz);
   for (const f of FORESTS) if (liveAt(f, t) && hit(f.g.bb, tb, m)) {
     drawForest(ctx, f, forestTrees(f, tl), tb, u, sz);
@@ -895,6 +899,7 @@ function renderTile(L, i, j) {
   ctx.globalAlpha = 1;
   // ---- detalles urbanos
   if (sz >= 2.8) drawTowns(ctx, sz, u, tb, t);
+  }
   // ---- pergamino: grano, manchas, pliegues y marco
   parchGrain(ctx, x0, y0, tu, u); drawAging(ctx, tb, u); drawSheet(ctx, tb, u);
   return c;
@@ -1063,6 +1068,7 @@ function drawRammas(ctx, u, sz) {
     for (const k of [.12, .35, .5, .62, .88]) {
       const p = RAMMAS.g.pts[Math.floor(k * (RAMMAS.g.pts.length - 1))];
       if (!free(p)) continue;
+      if (SEL.ok) { estampa(ctx, sello('castillo2', p[0], p[1], 30 * u * Math.pow(sz / 3, .25)), sz); continue; }
       ctx.beginPath(); ctx.rect(p[0] - 1.1, p[1] - 1.1, 2.2, 2.2); ctx.fill(); ctx.stroke();
     }
   }
@@ -1128,7 +1134,7 @@ function drawFields(ctx, f, u, tb) {
 }
 const RANGE_SEGS = [];
 RANGES.forEach((r) => { if (r.pts) for (let i = 0; i < r.pts.length - 1; i++) RANGE_SEGS.push({ r, a: r.pts[i], b: r.pts[i + 1] }); });
-function drawGrass(ctx, L, sz, u, tb, lands, t, F) {
+function drawGrass(ctx, L, sz, u, tb, lands, t, F, pon) {
   const cell = (sz < 1.9 ? 21 : 24) * u, mg = 9 * u, fa = F && fieldAt(F), near = PLACES.filter((p) => placeState(p, t) && p.x > tb.x0 - 20 && p.x < tb.x1 + 20 && p.y > tb.y0 - 20 && p.y < tb.y1 + 20);
   const tufts = new Path2D(), trees = new Path2D(), shd = new Path2D(), trunk = new Path2D(), stones = new Path2D(), bush = new Path2D();
   const forests = FORESTS.filter((f) => liveAt(f, t) && hit(f.g.bb, tb, 10));
@@ -1157,8 +1163,9 @@ function drawGrass(ctx, L, sz, u, tb, lands, t, F) {
       const n = wood > .4 && r() < .7 ? 2 + Math.floor(r() * 4) : 1, con = y < 260 || r() < .16;
       const set = []; for (let q = 0; q < n; q++) set.push([x + (q ? (r() - .5) * 11 * u : 0), y + (q ? (r() - .5) * 6 * u : 0), (sz < 1.4 ? 1.9 : 2.7) * u * (.8 + r() * .5)]);
       set.sort((a, b) => a[1] - b[1]);
-      for (const [a, b, s] of set) { shd.moveTo(a + s * 1.6, b + s * .2); shd.ellipse(a + s * .5, b + s * .2, s * 1.1, s * .3, 0, 0, 6.3); treePath(trees, a, b, s, con); trunk.moveTo(a, b - s * .1); trunk.lineTo(a, b + s * .5); }
-    } else if (v > .93) { const s = 1.5 * u; stones.moveTo(x - s, y); stones.lineTo(x - s * .5, y - s); stones.lineTo(x + s * .4, y - s * 1.1); stones.lineTo(x + s, y); stones.moveTo(x + s * 1.3, y + s * .5); stones.lineTo(x + s * 1.6, y); stones.lineTo(x + s * 2.1, y + s * .5); }
+      if (pon) { for (const [a, b, s] of set) pon(sello(con ? 'pino' + (ix & 1) : 'arbol' + ((ix * 7 + iy + (a * 9 | 0)) & 3), a, b + s * .4, s * (con ? 2.9 : 3.3) * Math.pow(sz / 1.4, .3))); } else for (const [a, b, s] of set) { shd.moveTo(a + s * 1.6, b + s * .2); shd.ellipse(a + s * .5, b + s * .2, s * 1.1, s * .3, 0, 0, 6.3); treePath(trees, a, b, s, con); trunk.moveTo(a, b - s * .1); trunk.lineTo(a, b + s * .5); }
+    } else if (pon && v > .8) { if (v > .97) pon(sello('roca1', x, y, 9 * u * (.8 + r() * .6))); else if (v < .84) pon(sello('mata0', x, y, 11 * u * (.8 + r() * .5))); }
+    else if (v > .93) { const s = 1.5 * u; stones.moveTo(x - s, y); stones.lineTo(x - s * .5, y - s); stones.lineTo(x + s * .4, y - s * 1.1); stones.lineTo(x + s, y); stones.moveTo(x + s * 1.3, y + s * .5); stones.lineTo(x + s * 1.6, y); stones.lineTo(x + s * 2.1, y + s * .5); }
     else if (v > .8) { const s = 1.4 * u; bush.moveTo(x - s, y); bush.arc(x, y, s, Math.PI, 0); bush.moveTo(x + s * .8, y + s * .4); bush.arc(x + s * 1.6, y + s * .4, s * .7, Math.PI, 0); }
     else if (sz >= 1.4 && v > .3) { tufts.moveTo(x - g * .9, y - g * .75); tufts.lineTo(x - g * .2, y); tufts.moveTo(x, y - g); tufts.lineTo(x, y); tufts.moveTo(x + g * .9, y - g * .75); tufts.lineTo(x + g * .2, y); }
   }
@@ -1373,6 +1380,191 @@ function drawDarkTower(ctx, p, u) {
   ctx.restore();
 }
 
+
+// ================= sellos grabados: cada monte, árbol, ciudad o bestia es un dibujo a plumilla que se estampa =================
+const octOf = (sz) => clamp(Math.round(Math.log2(sz / .5)), 0, 5), crece = (sz, base, min, e) => base * Math.pow(Math.max(.6, sz / min), e) / sz;
+function selBox(id, x, y, W) { const m = SELLOS_M[id], h = m[3] * W / m[2], x0 = x - m[4] * W, y0 = y - m[5] * h; return { x0, y0, x1: x0 + W, y1: y0 + h }; }
+function estampa(ctx, it, sz) {
+  const m = SELLOS_M[it.id], b = it.b, d = it.W * sz * TDPR / m[2], l = d > .6 ? 0 : d > .3 ? 1 : d > .15 ? 2 : 3, q = 1 / (1 << l), im = SEL.lv[l];
+  if (it.f) { ctx.save(); ctx.translate(b.x0 + b.x1, 0); ctx.scale(-1, 1); }
+  ctx.drawImage(im, m[0] * q, m[1] * q, m[2] * q, m[3] * q, b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+  if (it.f) ctx.restore();
+}
+const sello = (id, x, y, W, f) => ({ id, x, y, W, f, b: selBox(id, x, y, W) });
+// puntos repartidos «a ojo» por una cordillera: los del nivel anterior se conservan y entre ellos nacen otros menores
+function banda(o, pts, hw, base, e, cap) {
+  if (o._bn) return o._bn;
+  const rnd = mulberry32(4100 + hash(o.id)), segs = samplePolyline(pts, 3), n = segs.length, all = [], G = new Map(), C = 24, out = [];
+  const near = (x, y, d) => { const q = Math.ceil(d / C); for (let a = -q; a <= q; a++) for (let b = -q; b <= q; b++) { const c = G.get((Math.floor(x / C) + a) + ':' + (Math.floor(y / C) + b)); if (c) for (const p of c) if (Math.hypot(p.x - x, (p.y - y) * 1.55) < d) return true; } return false; };
+  for (let k = 0; k <= 5; k++) {
+    const sz = .5 * (1 << k), Wk = crece(sz, base, .5, e), d = Wk * .46, h = Math.max(hw * (1 + .13 * k) - Wk * .1, Wk * .27), tries = Math.min(9000, Math.ceil(n * 3 * h * 2 / (d * d) * 9) + 20);
+    for (let q = 0; q < tries; q++) {
+      const i = Math.floor(rnd() * n), g = segs[i], v = rnd() * 2 - 1, fin = Math.min(1, (Math.min(i, n - 1 - i) * 3 + 4) / (hw * 1.2)), of = Math.sign(v) * Math.pow(Math.abs(v), 1.15) * h * (.4 + .6 * fin), x = g.x + g.nx * of, y = g.y + g.ny * of;
+      if (near(x, y, d)) continue;
+      const pt = { x, y, k, c: Math.min(1, Math.abs(of) / Math.max(hw, h)), r: rnd(), r2: rnd(), fin }; all.push(pt); const key = Math.floor(x / C) + ':' + Math.floor(y / C); if (!G.has(key)) G.set(key, []); G.get(key).push(pt);
+    }
+    out[k] = all.slice().sort((a, b) => a.y - b.y);
+  }
+  return (o._bn = out);
+}
+const SELLO_DE = {
+  minastirith: 'minastirith', orthanc: 'orthanc', baraddur: 'baraddur', baraddur2: 'baraddur', minasmorgul: 'minasmorgul', argonath: 'argonath', edoras: 'edoras', hornburg: 'hornburg', imladris: 'imladris', carasgaladhon: 'carasgaladhon', bagend: 'bagend', esgaroth: 'esgaroth', dolamroth: 'dolamroth', mithlond: 'mithlond', morannon: 'morannon', cirithungol: 'cirithungol', moriagate: 'moria', moria: 'enano', gondolin: 'gondolin', armenelos: 'armenelos', osgiliath: 'ciudad1', umbar: 'umbar',
+  beorn: 'beorn', rhosgobel: 'granja', bree: 'aldea1', barrows: 'tumulos', haudh: 'tumulos', druadan: 'druadan', dunharrow: 'menhir', threefarthing: 'menhir', erech: 'druadan', brandybridge: 'puente', lastbridge: 'puente', bridgekd: 'puente', bombadil: 'granja', maggot: 'granja', trolls: 'troll', willow: 'sauce', eyrie: 'aguila', elostirion: 'torre1', menegroth: 'elfo0', nargothrond: 'enano', carrock: 'roca1', teeth: 'oscuro0', isenmouthe: 'oscuro1', hobbiton: 'hobbit0', wellinghall: 'oscuro_a1', cerinamroth: 'mallorn1', crossroads: 'roca0', himring: 'castillo1', tolsirion: 'torre0', dale: 'ciudad2', deadmarshes: 'seco1', cormallen: 'campamento', amondin: 'almenara', emerie: 'oveja', framsburg: 'castillo2', amonsul: 'torre0', angband: null, erebor: null, mountdoom: null,
+};
+const HITO = new Set('minastirith orthanc baraddur minasmorgul argonath edoras hornburg imladris carasgaladhon bagend esgaroth dolamroth mithlond morannon cirithungol moria gondolin armenelos osgiliath umbar amonsul'.split(' '));
+const PICO_DE = { orodruin: ['orodruin', 'mountdoom'], erebor: ['erebor', 'erebor'], thangorodrim: ['thangorodrim', 'angband'], caradhras: ['caradhras', null] };
+const enComarca = (p) => pointInPoly(p.x, p.y, SHIRE_POLY.pts, SHIRE_POLY.bb) || pointInPoly(p.x, p.y, BUCK_POLY.pts, BUCK_POLY.bb);
+function selloLugar(p, st, t) {
+  const h = hash(p.id);
+  if (p.id === 'amonsul' && st === 2) return 'amonsul';
+  if (p.id === 'osgiliath' && (st === 2 || t >= TA(2475))) return 'osgiliath';
+  if (st === 2) return p.k === 'spot' ? null : p.k === 'dark' ? 'oscuro' + h % 2 : 'ruina' + h % 3;
+  if (p.id === 'minasmorgul' && t < TA(2002)) return 'castillo1';
+  if (p.id in SELLO_DE) return SELLO_DE[p.id];
+  if ((p.k === 'city' || p.k === 'village') && enComarca(p)) return 'hobbit' + h % 2;
+  switch (p.k) { case 'city': return p.t <= 2 ? 'ciudad' + h % 3 : 'aldea' + h % 4; case 'fort': return 'castillo' + h % 3; case 'tower': return 'torre0'; case 'dwarf': return 'enano'; case 'haven': return 'puerto' + (p.x < 940 && p.y < 760 ? 1 : 0); case 'elf': return 'elfo' + h % 2; case 'dark': return 'oscuro' + h % 2; case 'village': return 'aldea' + h % 4; case 'inn': return 'posada'; case 'beacon': return 'almenara'; }
+  return null;
+}
+const HMIN = [.68, .98, 1.9, 3.7, 5.4], solapa = (a, b, k) => { const ka = (a.x1 - a.x0) * k, kb = (b.x1 - b.x0) * k, va = (a.y1 - a.y0) * k, vb = (b.y1 - b.y0) * k; return a.x0 + ka < b.x1 - kb && a.x1 - ka > b.x0 + kb && a.y0 + va < b.y1 - vb && a.y1 - va > b.y0 + vb; };
+const HITOS = new Map();
+// hitos visibles en un nivel de zoom: los importantes eligen sitio primero y los que no caben quedan como símbolo
+function hitos(L) {
+  const key = L + '|' + SIG; let R = HITOS.get(key); if (R) return R;
+  const sz = levelScale(L), t = TNOW, list = [], de = new Map(), c = [];
+  const mt = PLACE.minastirith && placeState(PLACE.minastirith, t) && sz >= HMIN[0] * .96;
+  for (const p of PEAKS) if (liveAt(p, t) && !(mt && p.id === 'mindolluin')) {
+    const q = PICO_DE[p.id], fuego = p.fire && t >= p.fire[0] && t < p.fire[1];
+    if (q && !(p.fire && !fuego)) { if (sz >= .33) c.push({ pr: -2, id: q[0], x: p.x, y: p.y + (p.triple ? 8 : 0), w: crece(sz, p.id === 'caradhras' ? 60 : p.id === 'thangorodrim' ? 108 : 84, .5, .34), pl: q[1], monte: 1 }); }
+    else { const chico = p.s < 1 && !p.snow; if (sz >= (chico ? 1.4 : .5)) c.push({ pr: chico ? 7.5 : -.5, id: p.id === 'amonsul' ? null : chico ? 'monte' + hash(p.id) % 7 : (p.fire ? 'monteo' : p.snow ? 'monten' : 'monte') + hash(p.id) % (p.fire ? 5 : 7), x: p.x, y: p.y, w: crece(sz, chico ? 40 : 58 * (.7 + .3 * p.s), .5, .33), pl: null, monte: 1 }); }
+  }
+  for (const p of PLACES) { const st = placeState(p, t); if (!st || sz < HMIN[p.t] * .96) continue; const id = selloLugar(p, st, t); if (!id) continue; const hi = HITO.has(id), m = SELLOS_M[id], fino = m[3] > m[2] * 1.25; c.push({ pr: p.t * 2 - (hi ? 1 : 0), id, x: p.x, y: p.y, w: crece(sz, (hi ? 80 : /^(aldea|hobbit|granja|puente|posada)/.test(id) ? 50 : /^(aguila|oveja|roca)/.test(id) ? 34 : fino ? 26 : 56) * (p.t > 2 ? 1.05 : 1), HMIN[p.t], .37), pl: p.id }); }
+  c.sort((a, b) => a.pr - b.pr);
+  for (const q of c) if (q.id && SELLOS_M[q.id]) for (const k of [1, .78, .62]) { const it = sello(q.id, q.x, q.y, q.w * k); if (list.some((o) => solapa(o.b, it.b, .14))) continue; it.pl = q.pl; it.monte = q.monte; list.push(it); if (q.pl) de.set(q.pl, it); break; }
+  R = { list, de, sim: PLACES.filter((p) => placeState(p, t) && !de.has(p.id) && sz >= T[p.t] * .9) };
+  if (HITOS.size > 40) HITOS.clear(); HITOS.set(key, R); return R;
+}
+// ¿un dibujo colocado delante taparía un hito o el símbolo de un lugar?
+function tapa(it, H) {
+  const b = it.b, w = it.W;
+  for (const h of H.list) { const c = h.b; if (it.y > h.y - (h.y - c.y0) * .1 && b.x1 - w * .2 > c.x0 && b.x0 + w * .2 < c.x1 && b.y0 < c.y1 && b.y1 > c.y0) return true; if (Math.abs(it.x - h.x) < h.W * .4 && Math.abs(it.y - h.y) < h.W * .14) return true; }
+  for (const p of H.sim) if (p.x > b.x0 + w * .16 && p.x < b.x1 - w * .16 && p.y > b.y0 && p.y < b.y1) return true;
+  return false;
+}
+const OSCURAS = new Set(['ephel', 'lithui', 'morgai', 'gorgoroth_b', 'angmar']);
+function sellosMonte(tb, sz, t, lands, H, out) {
+  const k = octOf(sz), Wm = crece(sz, 54, .5, .29);
+  for (const r of RANGES) if (liveAt(r, t) && hit(r.bb, tb, Wm)) {
+    const pts = r.pts || Array.from({ length: 25 }, (_, q) => [r.ring[0] + Math.cos(q / 24 * 6.2832) * r.ring[2], r.ring[1] + 4 + Math.sin(q / 24 * 6.2832) * r.ring[2] * .85]);
+    for (const g of banda(r, pts, (r.wd || 12) / 2 * 1.15, 54, .29)[k]) {
+      const W = Wm * (.55 + .45 * r.s) * (.72 + .5 * g.r) * (1 - .34 * g.c) * (.72 + .28 * g.fin) * (k && g.k === k ? .8 : 1), id = (OSCURAS.has(r.id) ? 'monteo' : r.snow && g.c < .6 ? 'monten' : 'monte') + Math.floor(g.r2 * (OSCURAS.has(r.id) ? 5 : 7)), it = sello(id, g.x, g.y, W);
+      if (hit(it.b, tb) && isLand(g.x, g.y, lands) && !tapa(it, H)) out.push(it);
+    }
+  }
+  const Wh = crece(sz, 30, .5, .34);
+  for (const h of HILLS) if (liveAt(h, t) && hit(h.bb, tb, Wh)) for (const g of banda(h, h.pts, 9 * (h.w || 1), 30, .34)[k]) {
+    const it = sello('colina' + Math.floor(g.r2 * 5), g.x, g.y, Wh * (.7 + .5 * g.r) * (1 - .3 * g.c));
+    if (hit(it.b, tb) && isLand(g.x, g.y, lands) && !tapa(it, H)) out.push(it);
+  }
+}
+const ARBOLES = { negro: ['oscuro_a0', 'oscuro_a1', 'oscuro_a2', 'pino2', 'pino0'], viejo: ['oscuro_a0', 'oscuro_a2', 'arbol1', 'arbol3'], fangorn: ['oscuro_a1', 'oscuro_a0', 'arbol1', 'arbol3'], lorien: ['mallorn0', 'mallorn1', 'mallorn2'], dorthonion: ['pino0', 'pino1', 'pino2'], doriath: ['arbol0', 'arbol1', 'arbol2', 'oscuro_a1'], elmoth: ['oscuro_a0', 'oscuro_a2'], tolfuin_f: ['pino0', 'pino2', 'arbol1'], cotobosque: ['arbol0', 'arbol2', 'arbol3'] };
+const ARB_COMUN = ['arbol0', 'arbol1', 'arbol2', 'arbol3', 'arbol0', 'pino1'];
+function sellosBosque(tb, sz, t, H, out) {
+  const k = octOf(sz), sk = .5 * (1 << k), sp = crece(sk, 10.5, .5, .4), sy = sp * .62;
+  for (const f of FORESTS) if (liveAt(f, t) && hit(f.g.bb, tb, sp * 3)) {
+    const esp = ARBOLES[f.id] || ARB_COMUN, e = f.light ? 1.7 : 1, a = sp * e, b = sy * e, seed = hash(f.id) & 0xffff, lk = LAKES.filter((l) => liveAt(l, t) && hit(l.g.bb, f.g.bb)), chico = Math.min(1, Math.min(f.g.bb.x1 - f.g.bb.x0, f.g.bb.y1 - f.g.bb.y0) / (sp * 4));
+    for (let iy = Math.floor((tb.y0 - sp) / b); iy * b < tb.y1 + sp * 2.6; iy++) for (let ix = Math.floor((tb.x0 - sp * 1.4) / a) - 1; ix * a < tb.x1 + sp * 1.4; ix++) {
+      const h = hash3(ix, iy, seed + k), x = (ix + (iy & 1) * .5 + ((h & 255) / 255 - .5) * .6) * a, y = (iy + ((h >> 8 & 255) / 255 - .5) * .7) * b;
+      if (!pointInPoly(x, y, f.g.pts, f.g.bb)) continue;
+      if (k > 1 && NZ[1](x / 17 + 40, y / 13) > .8) continue; // claros
+      if (lk.some((l) => pointInPoly(x, y, l.g.pts, l.g.bb))) continue;
+      const it = sello(esp[(h >> 16 & 255) % esp.length], x, y, sp * (1.18 + (h >> 24 & 63) / 110) * (.7 + .3 * chico));
+      if (hit(it.b, tb) && !tapa(it, H)) out.push(it);
+    }
+  }
+}
+// vida del mapa: tres mallas, cada una más fina, que aparecen al acercarse y permanecen en su sitio
+const MALLAS = [[74, 1.35, 40], [31, 3.3, 38], [13, 7.6, 42]];
+const caminoCerca = (x, y, t, d) => ROADS.some((r) => liveAt(r, t) && hit(r.g.bb, { x0: x - d, y0: y - d, x1: x + d, y1: y + d }) && r.g.pts.some((q) => Math.abs(q[0] - x) < d && Math.abs(q[1] - y) < d));
+function elige(x, y, r, t, fa, viv) {
+  fa.at(x, y); const F = RELIEF.F, m = fa.S(F.M), rv = fa.S(F.RV), wa = fa.S(F.WA), wd = fa.S(F.WD), wi = fa.S(F.WI), mr = fa.S(F.MR), fr = fa.S(F.FR) + fa.S(F.FG), v = r();
+  if (rv > .3 || fr > .25 || fa.S(F.C1) < .9) return null;
+  const mordor = x > 1755 && y > 930 && y < 1262, tb = (L) => { let s = 0; for (const [, p] of L) s += p; let q = v * s; for (const [id, p] of L) if ((q -= p) <= 0) return id; return null; };
+  if (m > .22) return tb([['aguila', 1], [null, 5]]);
+  if (mr > .2) return tb([['sauce', 3], ['seco1', 2], ['mata0', 2]]);
+  if (mordor || wa > .3) return tb([[t >= SA(1000) ? 'orcos' : 'roca1', 5], ['seco0', 3], ['seco1', 3], ['roca0', 2], ['roca1', 2], [t >= TA(2002) || (t > SA(2250) && t < TA(1)) ? 'nazgul' : null, 1], ['campamento', .6]]);
+  if (wi > .3) return tb([['lobo', 3], ['roca1', 3], ['pino1', 3], [null, 2]]);
+  if (wd > .25 || y > 1330) return tb([['mumak', 2.4], ['palmera', 5], ['campamento', 2], ['jinete', 1.5], ['roca1', 2], ['roca0', 2]]);
+  let p = null, d = 1e9; for (const q of viv) { const e = Math.hypot(q.x - x, q.y - y); if (e < d) { d = e; p = q; } }
+  if (p && p.k === 'dark' && d < 75) return tb([['orcos', 4], ['seco0', 3], ['seco1', 2], ['lobo', 3], ['roca0', 1]]);
+  if (t >= TA(1601) && x > 1010 && x < 1125 && y > 495 && y < 625) return tb([['hobbit0', 3], ['hobbit1', 3], ['granja', 3], ['molino', 2], ['oveja', 3], ['arbol2', 2], ['carro', 1.5], ['caminante', 1]]);
+  if (x > 1450 && x < 1665 && y > 880 && y < 1008) return t >= TA(2510) ? tb([['caballo0', 5], ['caballo1', 3], ['jinete', 3], ['granja', 2.5], ['aldea0', 1.5], ['tumulos', .6], ['mata0', 2]]) : tb([['caballo0', 3], ['ciervo', 3], ['mata0', 3], ['roca1', 1]]);
+  if (p && p.k !== 'dark' && p.k !== 'spot' && d < (p.t < 2 ? 72 : 46)) return tb([['granja', 4], ['molino', 2.4], ['aldea' + (hash3(x | 0, y | 0, 3) % 4), 3], ['oveja', 3], ['carro', 1.4], ['arbol2', 2], ['caballo0', 1]]);
+  return tb([['ciervo', 3], ['lobo', 1.5], [t >= TA(1) ? 'ruina' + (hash3(x | 0, y | 0, 5) % 3) : 'menhir', 1.5], ['menhir', .8], ['campamento', .9], ['roca1', 1.4], ['roca0', 1.2], ['arbol0', 2], ['arbol3', 2], [y < 420 ? 'pino0' : 'arbol1', 3], ['mata0', 2.4], ['caminante', .5], [y < 520 && x > 1300 ? 'troll' : null, .5], [null, 2]]);
+}
+const TALLA = { aguila: .8, lobo: .72, ciervo: .72, caballo0: .85, caballo1: .85, jinete: .85, nazgul: .85, oveja: .85, caminante: .32, troll: .6, mumak: 1.2, carro: 1.05, sauce: .85, palmera: .62, seco0: .52, seco1: .52, roca0: .6, roca1: .55, mata0: .5, menhir: 1.05, molino: .95, aldea0: 1.35, aldea1: 1.35, aldea2: 1.35, aldea3: 1.35, granja: 1.15, hobbit0: 1.25, hobbit1: 1.25, ruina0: 1.15, ruina1: 1.15, ruina2: 1.05, campamento: 1.05, orcos: 1.1, tumulos: 1.2, pino0: .55, arbol0: .62, arbol1: .6, arbol2: .66, arbol3: .6 }, MOVIL = /^(aguila|lobo|ciervo|caballo|jinete|nazgul|oveja|mumak|carro)/;
+function sellosVida(tb, sz, t, lands, H, F, out) {
+  const fa = fieldAt(F), viv = PLACES.filter((p) => placeState(p, t) === 1 && hit({ x0: p.x - 80, y0: p.y - 80, x1: p.x + 80, y1: p.y + 80 }, tb));
+  MALLAS.forEach(([c, mn, base], li) => {
+    if (sz < mn * .95) return; const W = crece(sz, base, mn, .42), mg = W * 1.3;
+    for (let ix = Math.floor((tb.x0 - mg) / c); ix * c < tb.x1 + mg; ix++) for (let iy = Math.floor((tb.y0 - mg) / c); iy * c < tb.y1 + mg; iy++) {
+      const r = mulberry32(hash3(ix, iy, 881 + li)); if (r() < .3) continue;
+      const x = (ix + .12 + r() * .76) * c, y = (iy + .12 + r() * .76) * c; if (!isLand(x, y, lands)) continue;
+      const id = elige(x, y, r, t, fa, viv); if (!id || !SELLOS_M[id]) continue;
+      const it = sello(id, x, y, W * (MOVIL.test(id) ? Math.pow(Math.max(1, sz / mn), -.24) : 1) * (TALLA[id] || 1) * (.88 + r() * .24), MOVIL.test(id) && r() < .5);
+      if (!hit(it.b, tb) || tapa(it, H) || H.list.some((h) => solapa(h.b, it.b, .05)) || H.sim.some((p) => Math.hypot(p.x - x, p.y - y) < W * .7) || (id !== 'carro' && caminoCerca(x, y, t, W * .3))) continue;
+      out.push(it);
+    }
+  });
+  // caminantes, carros y jinetes por los caminos
+  if (LAYERS.roads && sz >= 2.7) { const W = crece(sz, 25, 2.8, .42); ROADS.forEach((rd, ri) => { if (!liveAt(rd, t) || !hit(rd.g.bb, tb, W)) return; samplePolyline(rd.g.pts, 27).forEach((q, i) => { const h = hash3(i, ri, 60); if ((h & 15) > (sz > 5 ? 9 : 5)) return; const id = q.x > 1755 && q.y > 930 ? 'orcos' : ['carro', 'jinete', 'caminante', 'carro', 'caballo0'][(h >>> 4) % 5], it = sello(id, q.x, q.y, W * (TALLA[id] || 1) * (id === 'orcos' ? 1.2 : 1), id !== 'caminante' && (h >> 9 & 1)); if (hit(it.b, tb) && isLand(q.x, q.y, lands) && !tapa(it, H)) out.push(it); }); }); }
+}
+// el mar también se puebla al acercarse
+const MARES = [[330, .3, 52, .52], [120, 1.9, 58, .36], [44, 5.4, 60, .3]];
+function sellosMar(tb, sz, t, lands, out) {
+  const [ix0, iy0, ix1, iy1] = SHEET.in;
+  MARES.forEach(([c, mn, base, pb], li) => {
+    if (sz < mn) return; const W = crece(sz, base, mn, .38), mg = W * 1.2;
+    for (let ix = Math.floor((tb.x0 - mg) / c); ix * c < tb.x1 + mg; ix++) for (let iy = Math.floor((tb.y0 - mg) / c); iy * c < tb.y1 + mg; iy++) {
+      const r = mulberry32(hash3(ix, iy, 1500 + li)); if (r() > pb) continue;
+      const x = (ix + .2 + r() * .6) * c, y = (iy + .2 + r() * .6) * c, v = r(), z = W * 1.0, q = li ? W * .7 : 46;
+      if (x < ix0 + 60 || x > ix1 - 60 || y < iy0 + 60 || y > iy1 - 30 || (x > 40 && x < 260 && y > 1230) || (x > 340 && x < 800 && y > 1290)) continue;
+      if ([[0, 0], [-q, 0], [q, 0], [0, -q], [0, q * .6], [-q * .7, -q * .7], [q * .7, -q * .7]].some(([a, b]) => isLand(x + a, y + b, lands))) continue;
+      const id = li === 0 ? (v < .22 ? 'serpiente' : v < .4 ? 'ballena' : v < .5 ? 'kraken' : v < .7 ? 'nave1' : y > 1150 && v < .85 ? 'corsario' : y < 760 ? 'nave2' : 'nave0') : v < .1 ? 'serpiente' : v < .25 ? 'ballena' : y > 1150 && v < .5 ? 'corsario' : y < 800 && v < .7 ? 'nave2' : v < .85 ? 'nave0' : 'nave1';
+      const it = sello(id, x, y, z * (id === 'serpiente' || id === 'kraken' ? 1.15 : .95), r() < .5); if (hit(it.b, tb)) out.push(it);
+    }
+  });
+}
+// cartela con el título y la edad que se contempla
+function cartela(ctx, u, t) {
+  const cx = 570, cy = 1405, ink = C.ink; ctx.save(); ctx.translate(cx, cy); ctx.lineJoin = 'round'; ctx.strokeStyle = ink; const lw = Math.max(1.3, .9 * u);
+  const P = (f) => { const p = new Path2D(); f(p); return p; };
+  ctx.lineWidth = lw;
+  for (const s of [-1, 1]) { ctx.save(); ctx.scale(s, 1);
+    ctx.fillStyle = '#cdb27a'; let q = P((p) => { p.moveTo(140, 6); p.lineTo(212, 16); p.lineTo(196, 36); p.lineTo(214, 60); p.lineTo(140, 50); p.closePath(); }); ctx.fill(q); ctx.stroke(q);
+    ctx.fillStyle = '#8d6f41'; q = P((p) => { p.moveTo(140, 50); p.lineTo(166, 53); p.lineTo(166, 40); p.closePath(); }); ctx.fill(q); ctx.stroke(q); ctx.restore(); }
+  const b = P((p) => { p.moveTo(-166, -44); p.bezierCurveTo(-90, -58, 90, -58, 166, -44); p.lineTo(166, 40); p.bezierCurveTo(90, 27, -90, 27, -166, 40); p.closePath(); });
+  const g = ctx.createLinearGradient(-166, 0, 166, 0); g.addColorStop(0, '#d9c08a'); g.addColorStop(.12, '#f3e4bb'); g.addColorStop(.88, '#f3e4bb'); g.addColorStop(1, '#d9c08a'); ctx.fillStyle = g; ctx.fill(b); ctx.stroke(b);
+  ctx.beginPath(); const hs = Math.max(2.4, 2.6 * u); for (const s of [-1, 1]) for (let y = -42; y < 38; y += hs) { const l = 7 + 9 * Math.abs(Math.sin(y * 1.7)); ctx.moveTo(s * 165, y); ctx.lineTo(s * (165 - l), y - .6); ctx.moveTo(s * 143, 10 + (y + 42) * .48); ctx.lineTo(s * (168 + l), 14 + (y + 42) * .5); } ctx.lineWidth = Math.max(.5, .5 * u); ctx.strokeStyle = 'rgba(60,40,20,.5)'; ctx.stroke();
+  ctx.strokeStyle = 'rgba(120,64,30,.8)'; ctx.lineWidth = Math.max(.7, .6 * u); ctx.stroke(P((p) => { p.moveTo(-156, -37); p.bezierCurveTo(-88, -50, 88, -50, 156, -37); p.lineTo(156, 31); p.bezierCurveTo(88, 19, -88, 19, -156, 31); p.closePath(); }));
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  const arco = (tx, font, y, k, col, ls) => { ctx.font = font; ctx.fillStyle = col; const w = [...tx].map((ch) => ctx.measureText(ch).width + ls), T0 = w.reduce((a, c) => a + c, 0); let x = -T0 / 2; [...tx].forEach((ch, i) => { const m = x + w[i] / 2; ctx.save(); ctx.translate(m, y + k * (m * m) / 166 / 166); ctx.rotate(Math.atan(2 * k * m / 166 / 166)); ctx.fillText(ch, 0, 0); ctx.restore(); x += w[i]; }); };
+  arco('LA TIERRA MEDIA', '25px Uncial', -10, 11, C.red, 1.6); const ed = AGES[Math.max(0, ageOf(t))];
+  arco(ed ? ed.name : '', 'italic 17px Fell', 15, 11, ink, 1.2);
+  ctx.strokeStyle = ink; ctx.fillStyle = C.red; ctx.lineWidth = Math.max(.8, .6 * u); // estrella de ocho puntas
+  ctx.beginPath(); for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, rr = i % 2 ? 3.4 : i % 4 ? 8 : 13; ctx[i ? 'lineTo' : 'moveTo'](Math.sin(a) * rr, -68 - Math.cos(a) * rr); } ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+function sellosTesela(ctx, L, sz, u, tb, t, lands, F) {
+  const H = hitos(L), out = []; for (const h of H.list) if (hit(h.b, tb)) out.push(h);
+  sellosMonte(tb, sz, t, lands, H, out); sellosBosque(tb, sz, t, H, out);
+  if (sz >= 1.28) { sellosVida(tb, sz, t, lands, H, F, out); drawGrass(ctx, L, sz, u, tb, lands, t, F, (it) => { if (hit(it.b, tb) && !tapa(it, H)) out.push(it); }); }
+  sellosMar(tb, sz, t, lands, out);
+  out.sort((a, b) => a.y - b.y || a.x - b.x || a.W - b.W);
+  ctx.imageSmoothingQuality = 'medium'; ctx.fillStyle = 'rgba(80,54,24,.16)'; ctx.beginPath();
+  for (const it of out) if (!it.monte && it.id.charCodeAt(0) !== 109 && !/^(colina|nave|serp|ball|kra|cors|aguila)/.test(it.id)) { ctx.moveTo(it.x + it.W * .5, it.y); ctx.ellipse(it.x + it.W * .08, it.y, it.W * .42, it.W * .09, 0, 0, 6.3); } ctx.fill();
+  for (const it of out) estampa(ctx, it, sz);
+}
+
 // ================= composición de las teselas =================
 let interacting = false;
 function drawTiles(ctx, budgetMs) {
@@ -1522,6 +1714,7 @@ function drawLabels(ctx) {
     cands.push({ kind: 'P', p, x, y, al, pr: forced ? -10 : p.t * 2 - .8, st: st || p._lastSt || 1, forced });
   }
   cands.sort((a, b) => a.pr - b.pr);
+  const HL = SEL.ok && RELIEF.c ? hitos(levelFor(s)) : null;
   placedPlaces = [];
   const draws = [];
   for (const c of cands) {
@@ -1546,9 +1739,15 @@ function drawLabels(ctx) {
       const z = PLACE_Z[tier] + (c.forced ? 1 : 0);
       const font = ruin ? `italic ${z}px Fell` : `${z}px FellSC`;
       const w = measure(ctx, name, font, .3), h = z;
-      const symBox = { x0: c.x - rr, x1: c.x + rr, y0: c.y - rr - (p.k === 'tower' ? 4 : 0), y1: c.y + rr };
-      if (!c.forced && collide([symBox])) continue;
-      const opts = [
+      const gr = HL && HL.de.get(p.id), gb = gr && (([a, b], [q, z2]) => ({ x0: a, y0: b, x1: q, y1: z2 }))(toScreen(gr.b.x0, gr.b.y0), toScreen(gr.b.x1, gr.b.y1)), gx = gb && (gb.x0 + gb.x1) / 2;
+      const symBox = gr ? { x0: gb.x0 + (gb.x1 - gb.x0) * .2, x1: gb.x1 - (gb.x1 - gb.x0) * .2, y0: gb.y0 + (gb.y1 - gb.y0) * .25, y1: gb.y1 - 3 } : { x0: c.x - rr, x1: c.x + rr, y0: c.y - rr - (p.k === 'tower' ? 4 : 0), y1: c.y + rr };
+      if (!c.forced && !gr && collide([symBox])) continue;
+      const opts = gr ? [
+        [gx, gb.y1 + h * .72, 'center', { x0: gx - w / 2 - 2, x1: gx + w / 2 + 2, y0: gb.y1 - 2, y1: gb.y1 + h }],
+        [gx, gb.y0 - 4, 'center', { x0: gx - w / 2 - 2, x1: gx + w / 2 + 2, y0: gb.y0 - 4 - h * .85, y1: gb.y0 - 2 }],
+        [gb.x1 + 2, c.y + h * .3, 'left', { x0: gb.x1, x1: gb.x1 + 4 + w, y0: c.y - h * .6, y1: c.y + h * .5 }],
+        [gb.x0 - 2, c.y + h * .3, 'right', { x0: gb.x0 - 4 - w, x1: gb.x0, y0: c.y - h * .6, y1: c.y + h * .5 }],
+      ] : [
         [c.x + rr + 3, c.y + h * .34, 'left', { x0: c.x + rr + 1, x1: c.x + rr + 5 + w, y0: c.y - h * .6, y1: c.y + h * .5 }],
         [c.x - rr - 3, c.y + h * .34, 'right', { x0: c.x - rr - 5 - w, x1: c.x - rr - 1, y0: c.y - h * .6, y1: c.y + h * .5 }],
         [c.x, c.y - rr - 4, 'center', { x0: c.x - w / 2 - 2, x1: c.x + w / 2 + 2, y0: c.y - rr - 4 - h * .85, y1: c.y - rr - 2 }],
@@ -1557,15 +1756,16 @@ function drawLabels(ctx) {
       let chosen = null;
       for (const o of opts) if (!collide([o[3]])) { chosen = o; break; }
       if (!chosen && c.forced) chosen = opts[0];
-      if (!chosen && tier > 1) continue;
+      if (!chosen && tier > 1 && !gr) continue;
       boxes.push(symBox);
       if (chosen) boxes.push(chosen[3]);
-      draws.push({ type: 'P', p, x: c.x, y: c.y, sc, ruin, name, font, chosen, al: c.al, forced: c.forced });
-      placedPlaces.push({ p, x: c.x, y: c.y, r: rr + 3, box: chosen && chosen[3], name });
+      draws.push({ type: 'P', gr, gb, p, x: c.x, y: c.y, sc, ruin, name, font, chosen, al: c.al, forced: c.forced });
+      placedPlaces.push({ p, x: c.x, y: c.y, r: rr + 3, box: chosen && chosen[3], box2: gr && symBox, name });
     }
   }
   for (const d of draws) if (d.type === 'P') {
     ctx.globalAlpha = d.al;
+    if (d.gr) { if (d.p.id === hoverPlace || d.p.id === selPlace) { ctx.beginPath(); ctx.ellipse((d.gb.x0 + d.gb.x1) / 2, d.y, (d.gb.x1 - d.gb.x0) * .56, (d.gb.x1 - d.gb.x0) * .2, 0, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(155,42,27,.75)'; ctx.lineWidth = 2; ctx.stroke(); } continue; }
     if (d.p.id === hoverPlace || d.p.id === selPlace) { ctx.beginPath(); ctx.arc(d.x, d.y, 11 * d.sc, 0, Math.PI * 2); ctx.fillStyle = 'rgba(155,42,27,.2)'; ctx.fill(); }
     symbol(ctx, d.p.k, d.x, d.y, d.sc, d.ruin);
   }
@@ -1589,6 +1789,17 @@ function drawLabels(ctx) {
   ctx.globalAlpha = 1; if (HAS_LS) ctx.letterSpacing = '0px';
 }
 
+(() => {
+  if (typeof SELLOS_M === 'undefined') return;
+  const im = new Image();
+  im.onload = () => {
+    let src = im; const lv = [];
+    for (let k = 0; k < 4; k++) { const c = document.createElement('canvas'); c.width = Math.ceil(im.width / (1 << k)); c.height = Math.ceil(im.height / (1 << k)); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; if (k) x.filter = 'contrast(.92) brightness(1.05) sepia(.2)'; x.drawImage(src, 0, 0, im.width / (1 << k), im.height / (1 << k)); lv.push(c); src = c; }
+    const listo = () => { SEL.lv = lv; SEL.ok = true; SIG = signature(TNOW); RELIEF.key = null; needBase = true; };
+    if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('25px Uncial'), document.fonts.load('italic 17px Fell')]).then(listo, listo); else listo();
+  };
+  im.src = 'img/sellos.webp';
+})();
 function drawBase() {
   needBase = false; fadeActive = false;
   const ctx = bctx;
@@ -1790,7 +2001,8 @@ function objSVG(c) {
   const gem = c.obj === 'unico' ? '' : `<circle cy="-5.6" r="2.3" fill="${c.gem}" stroke="#2a1f14" stroke-width=".6"/>`;
   return `<svg viewBox="-10 -10 20 20"><circle r="5.2" fill="none" stroke="#2a1f14" stroke-width="3.6"/><circle r="5.2" fill="none" stroke="${band}" stroke-width="2.2"/>${gem}</svg>`;
 }
-const tokHTML = (c) => c.obj ? `<span class="tok tok-obj ${c.obj === 'silmaril' ? 'gem' : ''}">${objSVG(c)}</span>` : `<span class="tok" style="background:${c.color}">${esc(c.initial)}</span>`;
+const caraDe = (c) => typeof CARAS === 'undefined' ? -1 : CARAS.ids.indexOf(c.id);
+const tokHTML = (c) => { const i = caraDe(c); if (i >= 0) { const f = Math.ceil(CARAS.ids.length / CARAS.n); return `<span class="tok tok-cara" style="border-color:${c.color};background-size:${CARAS.n * 100}% ${f * 100}%;background-position:${(i % CARAS.n) / (CARAS.n - 1) * 100}% ${Math.floor(i / CARAS.n) / (f - 1) * 100}%"></span>`; } return c.obj ? `<span class="tok tok-obj ${c.obj === 'silmaril' ? 'gem' : ''}">${objSVG(c)}</span>` : `<span class="tok" style="background:${c.color}">${esc(c.initial)}</span>`; };
 function chipHTML(id) { const c = CHAR[id]; return c ? `<button class="pchip" data-char="${id}">${tokHTML(c)}${esc(c.short)}</button>` : ''; }
 panel.addEventListener('click', (ev) => {
   const ch = ev.target.closest('[data-char]'); if (ch) { ev.preventDefault(); openChar(ch.dataset.char, true); return; }
@@ -1849,6 +2061,20 @@ function nowHTML(c) {
   const w = whereText(c, TNOW);
   return w ? `<b>${esc(fmtT(TNOW, fineT(TNOW)))}:</b> ${esc(w)}.` : `No aparece en el mapa en ${esc(fmtT(TNOW))}.`;
 }
+// el retrato a plumilla ya viene dibujado; si no se puede cargar, se pinta la acuarela de siempre
+function retrato(cv, c) {
+  const acuarela = () => { try { ILL.char(cv, c); } catch (e) { console.warn(e); } };
+  if (typeof CARAS === 'undefined' || !CARAS.ids.includes(c.id)) return acuarela();
+  const im = new Image(); cv.width = 1080; cv.height = 600;
+  im.onload = () => { cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); cv.classList.add('lista'); cv.title = 'Ampliar'; cv.onclick = () => ampliar(im.src, c.n); };
+  im.onerror = acuarela; im.src = `img/retratos/${c.id}.webp`;
+}
+function ampliar(src, nombre) {
+  const d = document.createElement('div'); d.className = 'lamina'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', nombre);
+  d.innerHTML = `<figure><img src="${src}" alt="Retrato de ${esc(nombre)}"><figcaption>${esc(nombre)}</figcaption></figure>`;
+  const fuera = () => { d.remove(); window.removeEventListener('keydown', tecla, true); }, tecla = (e) => { if (e.key === 'Escape') { e.stopPropagation(); fuera(); } };
+  d.onclick = fuera; window.addEventListener('keydown', tecla, true); document.body.appendChild(d);
+}
 function openChar(id, fly) {
   const c = CHAR[id]; if (!c) return;
   selChar = id; selPlace = null; showRoute = true;
@@ -1869,7 +2095,7 @@ function openChar(id, fly) {
       </div>
       ${evs.length ? `<div class="d-sec">Acontecimientos</div><ul class="d-list">${evs.map((e) => `<li data-ev="${e.i}"><span class="dt">${esc(e.d.replace(/ · .*/, ''))}</span>${esc(e.title)}</li>`).join('')}</ul>` : ''}
     </div>`, 'char');
-  try { ILL.char($('#d-illus'), c); } catch (e) { console.warn(e); }
+  retrato($('#d-illus'), c);
   $('#d-route').onclick = () => { showRoute = !showRoute; $('#d-route').classList.toggle('on', showRoute); $('#d-route').textContent = showRoute ? 'Ocultar su viaje' : 'Mostrar su viaje'; needOver = true; };
   $('#d-center').onclick = () => centerChar(c);
   $('#d-first').onclick = () => {
@@ -1967,6 +2193,14 @@ function arrowHead(ctx, from, to, size, color) {
   ctx.beginPath(); ctx.moveTo(2, 0); ctx.lineTo(-size, -size * .6); ctx.lineTo(-size * .6, 0); ctx.lineTo(-size, size * .6); ctx.closePath();
   ctx.fillStyle = color; ctx.fill(); ctx.restore();
 }
+// medallones con la cara de cada personaje, recortados una sola vez
+const HOJA = new Image(), MEDAL = new Map(); let hojaOk = false;
+if (typeof CARAS !== 'undefined') { HOJA.onload = () => { hojaOk = true; needOver = true; }; HOJA.src = 'img/caras.webp'; }
+function medalla(c) {
+  let m = MEDAL.get(c.id); if (m) return m; const i = caraDe(c); if (!hojaOk || i < 0) return null;
+  m = document.createElement('canvas'); m.width = m.height = 76; const x = m.getContext('2d'); x.beginPath(); x.arc(38, 38, 37, 0, 6.3); x.clip(); x.drawImage(HOJA, i % CARAS.n * CARAS.t, Math.floor(i / CARAS.n) * CARAS.t, CARAS.t, CARAS.t, 0, 0, 76, 76);
+  MEDAL.set(c.id, m); return m;
+}
 function drawOver(now) {
   needOver = false;
   const ctx = octx;
@@ -2034,16 +2268,19 @@ function drawOver(now) {
       items.push({ c, x, y, act: act.has(c.id) || selChar === c.id, sel: selChar === c.id });
     }
     items.sort((a, b) => (b.act - a.act));
-    const clusters = [];
+    const clusters = [], cerca = view.s < 1 ? 44 : view.s < 2.2 ? 34 : 24, tope = view.s < 1 ? 1 : view.s < 2.2 ? 4 : view.s < 4 ? 7 : 99;
     for (const it of items) {
       let cl = null;
-      for (const k of clusters) if (Math.hypot(k.x - it.x, k.y - it.y) < 16) { cl = k; break; }
+      for (const k of clusters) if (Math.hypot(k.x - it.x, k.y - it.y) < cerca) { cl = k; break; }
       if (cl) cl.m.push(it); else clusters.push({ x: it.x, y: it.y, m: [it] });
     }
     const showNames = view.s >= 3.5;
     const nameBoxes = [], pend = [];
     for (const cl of clusters) {
-      const n = cl.m.length, R = n === 1 ? 0 : clamp(7 + n * 3.1, 13, 44);
+      // si hay multitud, se muestran los protagonistas y un sello con cuántos más hay
+      const prot = cl.m.filter((it) => it.act || hoverTok === it.c.id).length, caben = Math.max(tope, Math.min(prot, 6)); let mas = null;
+      if (cl.m.length > caben + (caben > 1 ? 1 : 0)) { mas = cl.m.slice(caben); cl.m = cl.m.slice(0, caben); }
+      const n = cl.m.length, R = n === 1 ? 0 : clamp(9 + n * 4.3, 17, 62);
       cl.m.forEach((it, k) => { const a = -Math.PI / 2 + k / n * Math.PI * 2; it.sx = cl.x + Math.cos(a) * R; it.sy = cl.y + Math.sin(a) * R; });
       if (n > 1) {
         ctx.strokeStyle = 'rgba(42,31,20,.4)'; ctx.lineWidth = 1;
@@ -2051,11 +2288,13 @@ function drawOver(now) {
         ctx.beginPath(); ctx.arc(cl.x, cl.y, 2.5, 0, Math.PI * 2); ctx.fillStyle = C.ink; ctx.fill();
       }
       for (const it of cl.m) {
-        const r = it.sel ? 12 : it.act ? 10.5 : 8.5, hov = hoverTok === it.c.id, rr = r + (hov ? 1.5 : 0);
-        ctx.globalAlpha = it.act || hov ? 1 : .85;
+        const r = it.sel ? 17 : it.act ? 15 : 11.5, hov = hoverTok === it.c.id, rr = r + (hov ? 1.5 : 0);
+        ctx.globalAlpha = it.act || hov ? 1 : .94;
         if (it.sel) { ctx.beginPath(); ctx.arc(it.sx, it.sy, r + 5 + Math.sin(now / 300) * 1.5, 0, Math.PI * 2); ctx.strokeStyle = it.c.color; ctx.lineWidth = 2; ctx.stroke(); }
         ctx.beginPath(); ctx.arc(it.sx, it.sy + 1.5, rr + 1.5, 0, Math.PI * 2); ctx.fillStyle = 'rgba(30,16,4,.3)'; ctx.fill();
-        if (it.c.obj) drawObjToken(ctx, it.c, it.sx, it.sy, rr, now);
+        const md = medalla(it.c);
+        if (md) { ctx.imageSmoothingQuality = 'high'; ctx.drawImage(md, it.sx - rr, it.sy - rr, rr * 2, rr * 2); ctx.beginPath(); ctx.arc(it.sx, it.sy, rr, 0, Math.PI * 2); ctx.lineWidth = 3.4; ctx.strokeStyle = C.ink; ctx.stroke(); ctx.lineWidth = 2; ctx.strokeStyle = it.act ? '#e0b24a' : it.c.color; ctx.stroke(); }
+        else if (it.c.obj) drawObjToken(ctx, it.c, it.sx, it.sy, rr, now);
         else {
           ctx.beginPath(); ctx.arc(it.sx, it.sy, rr, 0, Math.PI * 2);
           ctx.fillStyle = it.c.color; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#f6ecd0'; ctx.stroke();
@@ -2066,6 +2305,12 @@ function drawOver(now) {
         ctx.globalAlpha = 1;
         tokenHits.push({ id: it.c.id, x: it.sx, y: it.sy, r: r + 3 });
         if (it.act || hov || showNames) pend.push({ it, r, hov, crowd: cl.m.length });
+      }
+      if (mas) {
+        const a0 = cl.m[0], q = n === 1 ? [a0.sx + 11, a0.sy - 10] : [cl.x, cl.y], tx = '+' + mas.length; ctx.font = '11px FellSC'; const w = Math.max(8, ctx.measureText(tx).width / 2 + 3.5);
+        ctx.beginPath(); ctx.roundRect(q[0] - w, q[1] - 7.5, w * 2, 15, 7.5); ctx.fillStyle = '#8a2a1b'; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = '#f6ecd0'; ctx.stroke();
+        ctx.fillStyle = '#fff8e6'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(tx, q[0], q[1] + .5);
+        tokenHits.push({ grupo: mas.map((it) => it.c.short), mx: cl.x, my: cl.y, x: q[0], y: q[1], r: w + 3 });
       }
     }
     // nombres: después de dibujar todas las fichas, evitando solapes con fichas y otros nombres
@@ -2283,10 +2528,10 @@ viewport.addEventListener('wheel', (ev) => {
 // ================= interacción con el mapa =================
 const tip = $('#tip');
 function hitTest(sx, sy) {
-  for (let k = tokenHits.length - 1; k >= 0; k--) { const h = tokenHits[k]; if (Math.hypot(h.x - sx, h.y - sy) <= h.r) return { type: 'char', id: h.id, x: h.x, y: h.y }; }
+  for (let k = tokenHits.length - 1; k >= 0; k--) { const h = tokenHits[k]; if (Math.hypot(h.x - sx, h.y - sy) <= h.r) return h.grupo ? { type: 'grupo', g: h.grupo, x: h.x, y: h.y } : { type: 'char', id: h.id, x: h.x, y: h.y }; }
   for (const h of markHits) if (Math.hypot(h.x - sx, h.y - sy) <= 9) return { type: 'ev', i: h.i, x: h.x, y: h.y };
   for (const h of placedPlaces) {
-    if (Math.hypot(h.x - sx, h.y - sy) <= h.r + 2 || (h.box && sx >= h.box.x0 && sx <= h.box.x1 && sy >= h.box.y0 && sy <= h.box.y1)) return { type: 'place', id: h.p.id, x: h.x, y: h.y };
+    if (Math.hypot(h.x - sx, h.y - sy) <= h.r + 2 || [h.box, h.box2].some((b) => b && sx >= b.x0 && sx <= b.x1 && sy >= b.y0 && sy <= b.y1)) return { type: 'place', id: h.p.id, x: h.x, y: h.y };
   }
   return null;
 }
@@ -2298,6 +2543,7 @@ function setHover(h) {
   if (!h) { tip.hidden = true; return; }
   let html = '';
   if (h.type === 'char') { const c = CHAR[h.id]; html = `<b>${esc(c.n)}</b><small>${esc(c.alias || RAZAS[c.raza].n)}</small>`; }
+  else if (h.type === 'grupo') html = `<b>${h.g.length} más aquí</b><small>${esc(h.g.slice(0, 8).join(', '))}${h.g.length > 8 ? '…' : ''}</small>`;
   else if (h.type === 'ev') { const e = EVENTS[h.i]; html = `<b>${esc(e.title)}</b><small>${esc(e.d)}</small>`; }
   else { const p = PLACE[h.id], st = placeState(p, TNOW); html = `<b>${esc(placeName(p, TNOW))}</b><small>${esc(KIND[p.k] || '')}${st === 2 ? ' · en ruinas' : ''}</small>`; }
   tip.innerHTML = html; tip.hidden = false;
@@ -2307,7 +2553,7 @@ function onClickMap(sx, sy) {
   const h = hitTest(sx, sy);
   if (!h) return;
   tip.hidden = true;
-  if (h.type === 'char') openChar(h.id, false);
+  if (h.type === 'grupo') { zoomAt(h.x, h.y, 2.6); needBase = true; } else if (h.type === 'char') openChar(h.id, false);
   else if (h.type === 'ev') { goTo(h.i, true); showTab('event'); }
   else openPlace(h.id, false);
 }

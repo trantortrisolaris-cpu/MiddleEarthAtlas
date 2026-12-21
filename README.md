@@ -44,3 +44,10 @@ Para probar la web sin compilar nada: `npm run serve` y abrir http://localhost:8
 ---
 
 Proyecto de aficionado sin ánimo de lucro, inspirado en la obra de J.R.R. Tolkien y sin relación con sus herederos ni editores.
+
+## Ilustraciones
+
+Los retratos y los grabados del mapa se generan con un motor de plumilla propio (sin imágenes de terceros):
+
+- `tools/retratos/`: motor (`motor.js`), cabezas, pelo, piezas, elenco y bestiario. Salida: `www/img/retratos/*.webp` y los medallones `www/img/caras.webp`.
+- `tools/retratos/sellos.js` y `tools/sellos/empaqueta.py`: montes, árboles, ciudades, hitos, fauna y naves. Salida: `www/img/sellos.webp` y `www/js/sellos.js`.
