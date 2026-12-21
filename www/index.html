@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crónica de la Tierra Media · Mapa de las Edades</title>
+<meta name="description" content="Mapa interactivo y detallado de la Tierra Media con una línea temporal desde los Días Antiguos hasta el fin de la Tercera Edad, con los viajes de los personajes de El Silmarillion, El Hobbit y El Señor de los Anillos.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23efe2bf'/%3E%3Cpath d='M5 25 L13 9 L18 18 L21 13 L27 25 Z' fill='%23efe2bf' stroke='%232a1f14' stroke-width='2'/%3E%3Ccircle cx='23' cy='8' r='3' fill='%239b2a1b'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/uncial.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/fell.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/fell-sc.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/fell-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2a1f14">
+</head>
+<body>
+<div id="app">
+  <div id="map-wrap">
+    <canvas id="base" aria-hidden="true"></canvas>
+    <canvas id="over" role="img" aria-label="Mapa de la Tierra Media"></canvas>
+    <div id="paper" aria-hidden="true"></div>
+    <div id="tip" role="tooltip" hidden></div>
+    <div id="loading">Trazando el mapa…</div>
+  </div>
+
+  <header id="header">
+    <h1>Crónica de la Tierra Media</h1>
+    <p class="sub">Un mapa de las Edades · de los Días Antiguos al fin de la Tercera Edad</p>
+    <nav class="ages" aria-label="Saltar a una edad">
+      <button class="age-btn" data-age="0">Días Antiguos</button>
+      <button class="age-btn" data-age="1">Primera Edad</button>
+      <button class="age-btn" data-age="2">Segunda Edad</button>
+      <button class="age-btn" data-age="3">Tercera Edad</button>
+    </nav>
+    <div id="search">
+      <input id="q" type="search" placeholder="Buscar un lugar, un personaje o un acontecimiento…" autocomplete="off" spellcheck="false" aria-label="Buscar">
+      <ul id="qres" role="listbox" hidden></ul>
+    </div>
+  </header>
+
+  <div id="corner">
+    <canvas id="minimap" width="200" height="125" title="Mapa general: pulsa para ir a otro lugar"></canvas>
+    <div id="scalebar"><div class="bar"></div><span></span></div>
+  </div>
+
+  <div id="map-tools">
+    <button id="zoom-in" title="Acercar (+)" aria-label="Acercar">+</button>
+    <button id="zoom-out" title="Alejar (−)" aria-label="Alejar">−</button>
+    <button id="zoom-all" title="Ver todo el mapa" aria-label="Ver todo el mapa">⤢</button>
+    <button id="follow" class="on" aria-pressed="true" title="Mover el mapa hacia cada acontecimiento">Seguir</button>
+    <button id="layers-btn" title="Capas del mapa" aria-label="Capas del mapa" aria-expanded="false">☰</button>
+    <button id="about-btn" title="Acerca de este mapa" aria-label="Acerca de este mapa">?</button>
+    <div id="layers" hidden>
+      <label><input type="checkbox" data-layer="chars" checked> Personajes</label>
+      <label><input type="checkbox" data-layer="events" checked> Acontecimientos</label>
+      <label><input type="checkbox" data-layer="roads" checked> Caminos</label>
+      <label><input type="checkbox" data-layer="borders" checked> Fronteras</label>
+      <label><input type="checkbox" data-layer="minor" checked> Parajes menores</label>
+    </div>
+  </div>
+
+  <aside id="panel" aria-live="polite">
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="event" role="tab">Crónica</button>
+      <button class="tab" data-tab="chars" role="tab">Personajes</button>
+      <button class="tab hidden" data-tab="detail" role="tab"></button>
+      <button id="collapse" title="Plegar" aria-label="Plegar el panel">▾</button>
+    </div>
+
+    <section class="view active" id="v-event">
+      <div class="c-head">
+        <div class="c-age"></div>
+        <div class="c-date"></div>
+        <h2 class="c-title"></h2>
+      </div>
+      <div class="c-body">
+        <p class="c-text"></p>
+        <p class="c-place-wrap"><span class="ornament">⁂</span> <a href="#" class="c-place"></a></p>
+        <div class="c-who"></div>
+      </div>
+      <div class="c-nav">
+        <button id="prev" title="Acontecimiento anterior (←)">‹ Anterior</button>
+        <button id="play" title="Reproducir la crónica">▶</button>
+        <span class="c-count"></span>
+        <button id="next" title="Acontecimiento siguiente (→)">Siguiente ›</button>
+      </div>
+    </section>
+
+    <section class="view" id="v-chars">
+      <div class="filters">
+        <button class="chip on" data-obra="*">Todos</button>
+        <button class="chip" data-obra="S">El Silmarillion</button>
+        <button class="chip" data-obra="H">El Hobbit</button>
+        <button class="chip" data-obra="A">El Señor de los Anillos</button>
+        <button class="chip" data-obra="C">Cuentos Inconclusos</button>
+      </div>
+      <p class="hint">Los personajes que aparecen en el mapa en la fecha actual se muestran resaltados. Pulsa uno para ver su historia y su viaje.</p>
+      <ul id="char-list"></ul>
+    </section>
+
+    <section class="view" id="v-detail"></section>
+  </aside>
+
+  <section id="timeline" aria-label="Línea temporal">
+    <div id="tl-date"></div>
+    <div id="tl-mini"></div>
+    <div id="tl-viewport">
+      <div id="tl-track"></div>
+      <div id="tl-cursor"></div>
+      <div class="tl-hint">Desliza o usa la rueda para viajar en el tiempo</div>
+    </div>
+  </section>
+</div>
+
+<dialog id="about">
+  <button class="close" aria-label="Cerrar">×</button>
+  <h2>Sobre este mapa</h2>
+  <p>Una crónica interactiva de la Tierra Media, desde el Despertar de los Elfos hasta la partida de los Portadores del Anillo al final de la Tercera Edad, con los viajes de los personajes de <i>El Silmarillion</i>, <i>El Hobbit</i>, <i>El Señor de los Anillos</i> y los <i>Cuentos Inconclusos</i>.</p>
+  <h3>Cómo usarlo</h3>
+  <ul>
+    <li><b>Línea temporal:</b> gira la rueda del ratón o arrastra sobre la franja inferior para avanzar o retroceder en el tiempo. El mapa cambia con los años: Beleriand se hunde, Númenor surge y desaparece, y los reinos nacen y caen. Los personajes se desplazan por el mapa según la fecha.</li>
+    <li><b>Mapa:</b> arrastra para desplazarte; usa la rueda, pellizca o haz doble clic para acercarte. Cuanto más te acercas, más detalle aparece: aldeas, ríos menores, bosques, colinas y parajes.</li>
+    <li><b>Lugares y personajes:</b> pulsa sobre un lugar o una ficha de personaje para ver su historia. Desde la ficha de un personaje puedes mostrar su viaje completo.</li>
+    <li><b>Buscador:</b> escribe el nombre de un lugar, un personaje o un acontecimiento.</li>
+    <li><b>Teclado:</b> ← → cambian de acontecimiento, la barra espaciadora reproduce la crónica, + y − acercan y alejan.</li>
+  </ul>
+  <p class="get-app"><a id="apk-link" href="https://github.com/trantortrisolaris-cpu/MiddleEarthAtlas/releases/latest/download/MiddleEarthAtlas.apk">⬇ Descargar la app para Android (APK)</a></p>
+  <h3>Abreviaturas</h3>
+  <p>A.Á.: Años de los Árboles · P.E.: Primera Edad · S.E.: Segunda Edad · T.E.: Tercera Edad.</p>
+  <p class="small">Proyecto de aficionado sin ánimo de lucro, inspirado en la obra de J.R.R. Tolkien y sin relación con sus herederos ni editores. El mapa está dibujado de forma original y su geografía es aproximada; las fechas siguen los apéndices de <i>El Señor de los Anillos</i> y los anales de <i>El Silmarillion</i>, y algunas son aproximadas. Los trayectos de los personajes son una reconstrucción simplificada.</p>
+</dialog>
+
+<script src="js/geo.js"></script>
+<script src="js/events.js"></script>
+<script src="js/characters.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

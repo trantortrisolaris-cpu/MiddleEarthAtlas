@@ -1,0 +1,60 @@
+name: App Android (APK)
+
+# Cada cambio que llega a main compila la app y la publica como versión descargable.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Instalar la plataforma Android 37
+        run: sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Copiar la web al proyecto Android
+        run: npx cap sync android
+
+      - name: Compilar el APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/MiddleEarthAtlas.apk"
+
+      - name: Guardar el APK como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: MiddleEarthAtlas-apk
+          path: MiddleEarthAtlas.apk
+
+      - name: Publicar versión descargable
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.0.${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" MiddleEarthAtlas.apk \
+            --title "Crónica de la Tierra Media ${TAG}" \
+            --notes "APK generado automáticamente a partir del commit ${GITHUB_SHA::7}. Descárgalo en el móvil y ábrelo para instalarlo (hay que permitir instalar apps de origen desconocido)." \
+            --latest
